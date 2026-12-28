@@ -1,34 +1,19 @@
 # AI Workflow
-
-> **DELETE THIS BOX:** Show how you actually worked with AI on this project, step by step, including where **you** made the decision and where you checked the AI's work. Interviewers ask "Walk me through how you used AI to build this." This page is that answer.
->
-> 1. Show your workflow in **one** of the three formats under "My workflow" below (an image, a diagram written in Markdown, or a numbered list). Keep the one you choose and delete the other two.
-> 2. Fill in the steps table with what you really did, not an ideal process.
-> 3. Keep 2–4 real prompts in the prompt examples section. Short is fine.
-
 ## My workflow
 
-> **DELETE THIS BOX: Pick one format, delete the other two**
->
-> - **Option A, an image:** draw it in any tool (Excalidraw, draw.io, Figma, FigJam, even a photo of paper), export PNG or SVG into [`images/`](images/), and change the link below to `![AI workflow diagram](images/[your-file].png)`. The diagram shown now is an **example**: delete `images/workflow-example.svg` once yours is in.
-> - **Option B, a diagram in Markdown:** edit the Mermaid code block. GitHub draws it as a flowchart automatically. Preview it in the GitHub editor or at mermaid.live.
-> - **Option C, a numbered list:** write your steps in the order they actually happened.
-
-
-**Option B: diagram in Markdown (Mermaid)**
 
 ```mermaid
 flowchart TD
-    A["Me: Shared what fellows told me<br/>and my own experience and ideas"] --> B["AI: brainstorming ideas based off my problem and how I want to solve it<br/>(help finder, bingo, guessing game, town)"]
+    A["DEFINE<br/>Me: used my own experience and what<br/>other fellows told me to figure out the problem"] --> B["PLAN<br/>AI: brainstormed ideas based on my problem<br/>(help finder, bingo, guessing game, town)"]    
     B --> C{"Me: is this the one?"}
     C -->|"No: not interesting enough, or too much like Slack"| B
     C -->|"Yes: a virtual campus where<br/>your office is your profile"| D["AI: turned my idea into a design doc"]
     D --> E{"Me: Reviewed it, questioning decisions, taking away and adding to it"}
-    E -->|"Added headshots, helped count,<br/>hobbies, archived threads"| D
+    E -->|"Wrote the purpose and goals in my own words,<br/>added headshots, helped count,<br/>hobbies, archived threads"| D 
     E -->|"Asked for another extensive review and gap check of the design"| F["AI: found gaps, like nothing to help fellows start a conversation"]
     F --> D
-    E -.->|"Once I approve"| G["AI: builds one small piece"]
-    G -.-> H{"Me: use it, test it,<br/>explain it"}
+    E -.->|"Once I approve"| G["BUILD<br/>AI: builds one small piece"]   
+    G -.-> H{"TEST AND REVIEW<br/>Me: use it, test it,<br/>explain it"}
     H -.->|"Wrong or unclear"| G
     H -.->|"Works: write notes, next piece"| G
     H -.->|"All pieces done"| I["Fellows try it, I fix<br/>what they find, then submit"]
