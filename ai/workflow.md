@@ -4,10 +4,8 @@
 
 ```mermaid
 flowchart TD
-    A["DEFINE<br/>Me: used my own experience and what<br/>other fellows told me to figure out the problem"] --> B["PLAN<br/>AI: brainstormed ideas based on my problem<br/>(help finder, bingo, guessing game, town)"]    
-    B --> C{"Me: is this the one?"}
-    C -->|"No: not interesting enough, or too much like Slack"| B
-    C -->|"Yes: a virtual campus where<br/>your office is your profile"| D["AI: turned my idea into a design doc"]
+    A["DEFINE<br/>Me: used my own experience and what<br/>other fellows told me to figure out the problem"] --> B["PLAN<br/>AI: brainstormed ideas based on my problem and vision<br/>(help finder, bingo, guessing game, town)"]
+    B -->|"I chose a social virtual space where<br/>our offices are our profiles"| D["AI: turned my idea into a design doc"]
     D --> E{"Me: Reviewed it, questioning decisions, taking away and adding to it"}
     E -->|"Wrote the purpose and goals in my own words,<br/>added headshots, helped count,<br/>hobbies, archived threads"| D 
     E -->|"Asked for another extensive review and gap check of the design"| F["AI: found gaps, like nothing to help fellows start a conversation"]
@@ -21,7 +19,7 @@ flowchart TD
     classDef me fill:#dbeafe,stroke:#1d4ed8,color:#111
     classDef ai fill:#ffedd5,stroke:#c2410c,color:#111
     classDef plan fill:#f3f4f6,stroke:#6b7280,color:#111,stroke-dasharray:5 5
-    class A,C,E me
+    class A,E me
     class B,D,F ai
     class G,H,I plan
 ```
