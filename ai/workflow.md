@@ -14,41 +14,43 @@
 > - **Option B, a diagram in Markdown:** edit the Mermaid code block. GitHub draws it as a flowchart automatically. Preview it in the GitHub editor or at mermaid.live.
 > - **Option C, a numbered list:** write your steps in the order they actually happened.
 
-**Option A: image**
-
-![AI workflow diagram](images/workflow-example.svg)
 
 **Option B: diagram in Markdown (Mermaid)**
 
 ```mermaid
-flowchart LR
-    A[Define: talk to users, write the problem] --> B[Plan: short spec, ask AI for a plan]
-    B --> C[Prompt: one small step with the right files]
-    C --> D[Review: read every line, can I explain it?]
-    D --> E[Test: run tests, compare to known answers]
-    E -->|Wrong or failing| C
-    E -->|Passes| F[Commit and note it in validation.md]
+flowchart TD
+    A["Me: Shared what fellows told me<br/>and my own experience and ideas"] --> B["AI: brainstorming ideas based off my problem and how I want to solve it<br/>(help finder, bingo, guessing game, town)"]
+    B --> C{"Me: is this the one?"}
+    C -->|"No: not interesting enough, or too much like Slack"| B
+    C -->|"Yes: a virtual campus where<br/>your office is your profile"| D["AI: turned my idea into a design doc"]
+    D --> E{"Me: Reviewed it, questioning decisions, taking away and adding to it"}
+    E -->|"Added headshots, helped count,<br/>hobbies, archived threads"| D
+    E -->|"Asked for another extensive review and gap check of the design"| F["AI: found gaps, like nothing to help fellows start a conversation"]
+    F --> D
+    E -.->|"Once I approve"| G["AI: builds one small piece"]
+    G -.-> H{"Me: use it, test it,<br/>explain it"}
+    H -.->|"Wrong or unclear"| G
+    H -.->|"Works: write notes, next piece"| G
+    H -.->|"All pieces done"| I["Fellows try it, I fix<br/>what they find, then submit"]
+
+    classDef me fill:#dbeafe,stroke:#1d4ed8,color:#111
+    classDef ai fill:#ffedd5,stroke:#c2410c,color:#111
+    classDef plan fill:#f3f4f6,stroke:#6b7280,color:#111,stroke-dasharray:5 5
+    class A,C,E me
+    class B,D,F ai
+    class G,H,I plan
 ```
 
-**Option C: numbered list**
-
-1. [Define: e.g., talked to 4 fellows from two cohorts; wrote the problem in one sentence]
-2. [Plan: e.g., wrote a one-page spec; asked Claude for a build plan and cut two extra features]
-3. [Prompt: e.g., asked for one function at a time, giving only the files it needed]
-4. [Review: e.g., read every line; rewrote the part I couldn't explain]
-5. [Test: e.g., ran pytest; compared totals to the raw file by hand]
-6. [Revise and commit: e.g., fixed the double-count bug, added a test, committed]
 
 ## Steps
 
 | Step | What I did | What the AI did | How I checked it |
 |---|---|---|---|
-| 1. Define the problem | [e.g., Talked to users; wrote the problem in one sentence] | [e.g., Nothing yet] | — |
-| 2. Plan | [e.g., Wrote a short spec with the goal, inputs, outputs and limits] | [e.g., Proposed a file structure and build order] | [e.g., Cut two features it added that I didn't ask for] |
-| 3. Build in small steps | [e.g., Asked for one function at a time, with the spec and the relevant files as context] | [e.g., Wrote the first draft of each function] | [e.g., Read every line before running it] |
-| 4. Test | [e.g., Decided what needed a test] | [e.g., Drafted tests] | [e.g., Ran them, broke the code on purpose to make sure each test fails when it should] |
-| 5. Review and revise | [e.g., Fixed the duplicate-count bug] | [e.g., Suggested a fix I didn't use] | [e.g., Compared output to the raw data by hand] |
-| [Add or remove steps] | | | |
+| 1. Define the problem | Gathered what I'd heard from fellows in past conversations, plus my own experience. Wrote in my own words who this is for, what it is, why Slack and Discord aren't enough, and how I'll know it works. | Grouped my notes into themes and asked me questions about the problem. | Compared its version to what I meant, and added what was missing: fellows don't know each other's interests, and starting a conversation is the hardest part. |
+| 2. Plan | Turned down ideas like bingo, and chose a social virtual campus shared with all cohorts, staff and alumni where your office is your profile. Added headshots, a helped count, hobbies and archived help threads as additional features. | Suggested ideas, compared options and wrote the design doc. | Read the design doc, asked about anything I didn't understand, and asked for a gap check and reviews. It found a few gaps and that nothing helped fellows start a conversation. |
+| 3. Build in small steps | Not started yet | | |
+| 4. Test | Not started yet | | |
+| 5. Review and revise | Not started yet | | |
 
 ## Context I gave the AI
 
