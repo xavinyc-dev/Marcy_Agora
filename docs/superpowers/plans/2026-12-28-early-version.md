@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** draft, on hold. Must be updated to match the design doc (archive, staff removal, sign-in limits, new topic) once the owner approves it.
+**Status:** updated December 29 to match the approved look (`hallway-v8`) and smaller scope. Waiting for the owner's review. No app code until it is approved.
 
 **Goal:** A fellow can sign up, fill in a simple office, ask for help, get a reply from another cohort, mark the request solved, and see the helper's count go up.
 
@@ -18,17 +18,22 @@
 - Roles come only from the invite code: `fellow`, `alumni`, `staff`.
 - Passwords are stored hashed. Secrets and invite codes live in `.env`.
 - People can edit or delete only their own things, checked on the server.
-- Links start with `http://` or `https://`. Slack links use `slack.com` or a subdomain of it. User text is always escaped.
+- Links start with `http://` or `https://`. A named platform's link must use that platform's site or a subdomain of it. User text is always escaped.
 - Only made-up people in the repo.
 - Bad input shows a clear message and keeps what the person typed.
 - Packages: `fastapi`, `uvicorn`, `jinja2`, `python-multipart`, `itsdangerous`, `python-dotenv`; for tests, `pytest` and `httpx`. Ask before adding any other.
+- Pages in this piece are plain: black, white and gray, with Newsreader headings and Inter text, falling back to system fonts. Social icons and objects come in piece 2, the hallway in piece 3.
+- The Marcy logo is approved for use. This piece doesn't need it.
 - Work on a branch named `early-version`. Do not push.
 
 ## Decisions this plan makes
 
 - **Cross-cohort** means both people have a cohort and the cohorts differ. Staff have none, so helping staff raises the total but not the cross-cohort number.
+- After 5 wrong tries in 15 minutes, sign-in pauses for that email, and sign-up pauses for that network address, until the tries are 15 minutes old.
+- Full search comes with the campus in piece 3. This piece searches the archive only. Waves and What's new are built only if we're ahead.
+- Contact details are a list, one row per platform, so adding a platform later doesn't change the table. This piece shows them as labeled links. Discord is a username, shown as text.
 - Fellows pick from `COHORTS` in `src/config.py`. They are `Allagi` (SWE), `Telos` (SWE) and `Artemis` (Data). Alumni type theirs.
-- Solving a request is final. Deleted posts and replies are hidden, not erased, so a helper keeps their credit.
+- Solving or closing a request is final. Staff can remove any post or reply. Deleted posts and replies are hidden, not erased, so a helper keeps their credit.
 
 ## Review Focus
 
@@ -45,7 +50,7 @@
 | `src/config.py` | Settings, cohorts, topics |
 | `src/db.py` | Tables and connection |
 | `src/auth.py` | Sign-up, login, passwords |
-| `src/offices.py` | Profile details and skills |
+| `src/offices.py` | Profile details, contact links and skills |
 | `src/posts.py` | Posts, replies, solving, helped count |
 | `src/main.py` | Starts the app and connects the pages |
 | `src/seed.py` | Made-up people and posts |
@@ -55,15 +60,16 @@
 
 ### Task 1: Accounts
 
-**Files:** Create `src/config.py`, `src/db.py`, `src/auth.py`, `src/main.py`, `src/templates/{base,login,signup,home,error}.html`, `src/static/style.css`, `tests/conftest.py`, `tests/test_auth.py`. Modify `requirements.txt`, `.env.example`. Delete `src/example.py`, `tests/test_example.py`, and commit the owner's existing removal of `data/` and `analysis/`.
+**Files:** Create `src/config.py`, `src/db.py`, `src/auth.py`, `src/main.py`, `src/templates/{base,login,signup,home,error}.html`, `src/static/style.css`, `tests/conftest.py`, `tests/test_auth.py`. Modify `requirements.txt`, `.env.example`. Delete the template's `src/example.py` and `tests/test_example.py`.
 
 **Interfaces, produces:**
 - `config.Settings(db_path: str, secret_key: str, fellow_code: str, alumni_code: str, staff_code: str)`, `config.load_settings() -> Settings`, `config.COHORTS: list[str]`
 - `db.connect(path: str) -> sqlite3.Connection` (rows by name, foreign keys on), `db.init(conn) -> None`
-- Table `users(id, email unique, password_hash, name, role, cohort, intro, contact_email, linkedin, github, slack, discord, checks_most)`
+- Table `users(id, email unique, password_hash, name, role, cohort, intro, ask_me)`; `email` is for login only and never shown to others
 - `auth.hash_password(password: str) -> str` and `auth.check_password(password: str, stored: str) -> bool`, using `hashlib.scrypt` with a random salt per password
 - `auth.sign_up(conn, settings, *, name, email, password, code, cohort) -> int` (user id; raises `ValueError` with a message for the page)
 - `auth.log_in(conn, email, password) -> int | None`
+- Table `failed_tries(key, tried_at)`; `auth.record_failure(conn, key: str, now: float) -> None`; `auth.is_blocked(conn, key: str, now: float) -> bool`. Keys are `login:<lowercase email>` and `code:<client address>`. Blocked requests get status 429 and a clear message.
 - `main.create_app(settings: Settings) -> FastAPI`; `main.current_user` dependency that redirects to `/login` when logged out
 - Test fixtures `settings`, `conn`, `client`, and `make_user(name, role="fellow", cohort="Allagi") -> int`
 
@@ -77,6 +83,8 @@
   - `test_short_password_rejected`: 7 characters rejected, 8 accepted
   - `test_unknown_cohort_rejected`: a fellow with cohort `"Nope"` raises `ValueError`
   - `test_wrong_password`: `log_in` returns `None`
+  - `test_blocked_after_five_failures`: not blocked after 4, blocked after 5, not blocked 15 minutes later
+  - `test_blocked_login_rejects_right_password`: after 5 wrong tries, the right password returns 429 and no session
   - `test_failed_signup_keeps_name`: the 400 page still contains the typed name and not the password
 - [ ] **Step 3:** Run `pytest tests/test_auth.py -v`. Expected: FAIL, modules missing.
 - [ ] **Step 4:** Implement the interfaces and routes `GET/POST /signup`, `GET/POST /login`, `POST /logout`, `GET /`. Use Starlette `SessionMiddleware` with `same_site="lax"`; the session holds only the user id.
@@ -89,16 +97,25 @@
 
 **Interfaces:**
 - Consumes: `connect`, `current_user`, `make_user`
-- Produces: table `office_items(id, user_id, kind, label, note, link)`; `offices.KINDS = ("can teach", "learning", "working on", "interest")`; `offices.MAX_ITEMS = 8`
-- `offices.clean_link(url: str, slack: bool = False) -> str` (blank stays blank; raises `ValueError`)
-- `offices.get_office(conn, user_id) -> dict | None` (keys `user`, `items`; never includes the password hash)
-- `offices.update_profile(conn, user_id, fields: dict) -> None`
+- Produces: table `office_items(id, user_id, kind, label, note, link)`; `offices.KINDS = ("can teach", "learning", "working on", "hobby or interest")`; `offices.MAX_ITEMS = 8`
+- Table `contacts(user_id, platform, value, is_main)`, one row per person and platform
+- `offices.PLATFORMS: dict[str, str]`, platform to required site: `linkedin` `linkedin.com`, `github` `github.com`, `slack` `slack.com`, `instagram` `instagram.com`, `steam` `steamcommunity.com`; `email`, `discord` and `other` have `""`
+- `offices.clean_link(url: str, host: str = "") -> str` (blank stays blank; raises `ValueError`)
+- `offices.set_contacts(conn, user_id, values: dict[str, str], main: str = "") -> None` replaces the person's whole list; blanks are not stored. `email` must look like an email address, `discord` is plain text, and the rest go through `clean_link`. Raises `ValueError` and changes nothing if any value is bad or `main` is blank in `values`.
+- `offices.get_office(conn, user_id) -> dict | None` (keys `user`, `contacts`, `items`; never includes the password hash or login email)
+- `offices.update_profile(conn, user_id, *, name: str, intro: str, ask_me: str) -> None` (blank name raises `ValueError`; `ask_me` shows as "Ask me about..." and is hidden when blank)
 - `offices.add_item(conn, user_id, kind, label, note="", link="") -> int`; `offices.delete_item(conn, user_id, item_id) -> bool`
 - `offices.list_people(conn, viewer_id) -> list[dict]`, other cohorts first, then by name
 
 - [ ] **Step 1:** Write failing tests:
   - `test_unsafe_links_rejected`: `javascript:alert(1)`, `ftp://x.org` and `github.com/me` raise `ValueError`
-  - `test_slack_link_host`: `https://marcy.slack.com/team/U1` accepted; `https://slack.com.evil.org/x` and `https://evilslack.com/x` rejected
+  - `test_platform_link_host`: `https://marcy.slack.com/team/U1` and `https://www.linkedin.com/in/ana` accepted; `https://slack.com.evil.org/x`, `https://evilslack.com/x` and a GitHub link under `linkedin` rejected
+  - `test_unknown_platform_rejected`: `myspace` raises `ValueError`
+  - `test_bad_contact_changes_nothing`: one good and one bad value raises `ValueError`; the earlier list remains
+  - `test_only_one_main_contact`: main `slack`, then main `email`: only `email` is marked
+  - `test_discord_is_text`: the username appears on the page and not inside an `href`
+  - `test_login_email_not_shown`: a visitor's view of an office with no contacts does not contain the owner's login email
+  - `test_ask_me_shown_only_when_filled`
   - `test_ninth_item_rejected`: 8 saved, the 9th raises `ValueError`
   - `test_cannot_delete_someone_elses_item`: returns `False`, item remains
   - `test_blank_contacts_hidden`: an office with no Discord name does not contain "Discord"
@@ -115,13 +132,13 @@
 
 **Interfaces:**
 - Consumes: `offices.clean_link`, `current_user`, `make_user`
-- Produces: tables `posts(id, author_id, type, title, body, topic, link, created_at, deleted, solved_at, helper_id)` and `replies(id, post_id, author_id, body, created_at, deleted)`
-- `config.POST_TYPES = ("Ask for help", "Share work", "Share a resource", "Social")`; `config.TOPICS = ("Coding", "Data", "Career", "Projects", "Life and interests", "Other")`
+- Produces: tables `posts(id, author_id, type, title, body, topic, link, created_at, deleted, closed_at, helper_id)` and `replies(id, post_id, author_id, body, created_at, deleted)`
+- `config.POST_TYPES = ("Ask for help", "Share work", "Share a resource", "Social")`; `config.TOPICS = ("Coding", "Data", "Mock interviews", "Career", "Projects", "Life and interests", "Other")`
 - `posts.create_post(conn, author_id, *, type, title, body, topic, link="") -> int`
-- `posts.list_posts(conn, viewer_id, *, type="", topic="", other_cohorts=False, author_id=None) -> list[dict]`, newest first, with author name, role and cohort
+- `posts.list_posts(conn, viewer_id, *, type="", topic="", other_cohorts=False, author_id=None, archived=False, search="") -> list[dict]`, newest first, with author name, role and cohort
 - `posts.get_post(conn, post_id) -> dict | None` (includes `replies`)
 - `posts.add_reply(conn, post_id, author_id, body) -> int`
-- `posts.delete_post(conn, post_id, user_id) -> bool`; `posts.delete_reply(conn, reply_id, user_id) -> bool`
+- `posts.delete_post(conn, post_id, user_id) -> bool`; `posts.delete_reply(conn, reply_id, user_id) -> bool` (true for the author or staff)
 
 - [ ] **Step 1:** Write failing tests:
   - `test_post_shows_author_and_cohort`: the board page contains both
@@ -130,18 +147,20 @@
   - `test_blank_title_rejected_and_body_kept`: title `"   "` gives 400 and the page still contains the typed body
   - `test_html_is_escaped`: title `<script>x</script>` appears as `&lt;script&gt;`
   - `test_cannot_delete_someone_elses_post` and `test_cannot_delete_someone_elses_reply`: return `False`, content remains
+  - `test_staff_can_remove_anything`: a staff member deletes a fellow's post and a fellow's reply
   - `test_cannot_reply_to_deleted_post`: raises `ValueError`
 - [ ] **Step 2:** Run `pytest tests/test_posts.py -v`. Expected: FAIL.
 - [ ] **Step 3:** Implement, with routes `GET /board`, `GET /board/new`, `POST /board`, `GET /posts/{post_id}`, `POST /posts/{post_id}/replies`, `POST /posts/{post_id}/delete`, `POST /replies/{reply_id}/delete`. Hide the other-cohorts filter for staff. Show the owner's recent posts on their office.
 - [ ] **Step 4:** Run `pytest -v`. Expected: all PASS.
 - [ ] **Step 5:** Commit: `Add post board and replies`.
 
-### Task 4: Solved requests and the helped count
+### Task 4: Solved requests, the archive and the helped count
 
-**Files:** Create `tests/test_helped.py`. Modify `src/posts.py`, `src/main.py`, `src/templates/{post,office}.html`.
+**Files:** Create `tests/test_helped.py`. Modify `src/posts.py`, `src/main.py`, `src/templates/{post,board,office}.html`.
 
 **Interfaces, produces:**
 - `posts.mark_solved(conn, post_id, asker_id, helper_id) -> None` (raises `ValueError`)
+- `posts.close_request(conn, post_id, asker_id) -> None` (no helper; raises `ValueError`)
 - `posts.helped_count(conn, user_id) -> dict` with keys `total` and `other_cohorts`, counting different askers
 
 - [ ] **Step 1:** Write failing tests:
@@ -151,12 +170,15 @@
   - `test_helping_staff`: `{"total": 1, "other_cohorts": 0}`
   - `test_cannot_choose_self`, `test_helper_must_have_replied`, `test_only_asker_can_solve`, `test_only_help_requests_can_be_solved`: each raises `ValueError`
   - `test_solving_twice_keeps_first_helper`: the second call raises `ValueError`; the helper is unchanged
+  - `test_closing_gives_no_credit`: closing without a helper archives the request and changes no count
+  - `test_closed_request_rejects_replies`: `add_reply` raises `ValueError` after solving and after closing
+  - `test_closed_requests_move_to_archive`: gone from `list_posts`, present with `archived=True`, and found by a word in its title or body
   - `test_deleted_request_keeps_credit`: count is the same after the asker deletes the request
   - `test_zero_is_hidden`: a new fellow's office does not contain "Helped"
 - [ ] **Step 2:** Run `pytest tests/test_helped.py -v`. Expected: FAIL.
-- [ ] **Step 3:** Implement, with route `POST /posts/{post_id}/solve`. Office wording: `Helped 5 people, 3 from other cohorts`, using `1 person` for one.
+- [ ] **Step 3:** Implement, with routes `POST /posts/{post_id}/solve`, `POST /posts/{post_id}/close` and `GET /archive`. Office wording: `Helped 5 people, 3 from other cohorts`, using `1 person` for one.
 - [ ] **Step 4:** Run `pytest -v`. Expected: all PASS.
-- [ ] **Step 5:** Commit: `Add solved requests and helped count`.
+- [ ] **Step 5:** Commit: `Add solved requests, archive and helped count`.
 
 ### Task 5: Try it out
 
@@ -167,7 +189,7 @@
 - [ ] **Step 1:** Write failing test `test_seed_covers_everyone`: at least 8 people, all three cohorts and all three roles, one solved cross-cohort request, every email ending in `@example.com`; a second run adds nobody.
 - [ ] **Step 2:** Run it. Expected: FAIL. Implement, then run `pytest -v`. Expected: all PASS.
 - [ ] **Step 3:** Write the How to Run steps, ending with `uvicorn src.main:create_default_app --factory --reload` (`create_default_app() -> FastAPI` loads settings and calls `create_app`).
-- [ ] **Step 4:** Follow those steps in a fresh copy. In the browser, check at desktop and phone width: sign up, edit an office, post a request, reply from another cohort's account, solve it, see the count rise.
+- [ ] **Step 4:** Follow those steps in a fresh copy. In the browser, check at desktop and phone width: sign up, edit an office, post a request, reply from another cohort's account, solve it, see the count rise, and find the request in the archive.
 - [ ] **Step 5:** Commit: `Add demo data and run steps`.
 
 ### Stop here
