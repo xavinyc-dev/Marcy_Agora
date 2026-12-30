@@ -44,13 +44,13 @@ def test_code_sets_role(conn, settings, role):
 
 
 def test_wrong_code_rejected(conn, settings):
-    with pytest.raises(ValueError):
+    with pytest.raises(auth.WrongCode):
         sign_up(conn, settings, code="guess")
     assert users(conn) == []
 
 
 def test_non_english_code_is_just_wrong(conn, settings):
-    with pytest.raises(ValueError):
+    with pytest.raises(auth.WrongCode):
         sign_up(conn, settings, code="códe")
 
 
@@ -70,20 +70,21 @@ def test_duplicate_email_any_case(conn, settings):
 
 
 def test_short_password_rejected(conn, settings):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="at least 8"):
         sign_up(conn, settings, password="1234567")
     assert sign_up(conn, settings, password="12345678")
 
 
-@pytest.mark.parametrize("field, value", [("name", "   "), ("email", "not-an-email")])
-def test_blank_name_and_bad_email_rejected(conn, settings, field, value):
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize("field, value, message", [
+    ("name", "   ", "your name"), ("email", "not-an-email", "valid email")])
+def test_blank_name_and_bad_email_rejected(conn, settings, field, value, message):
+    with pytest.raises(ValueError, match=message):
         sign_up(conn, settings, **{field: value})
     assert users(conn) == []
 
 
 def test_unknown_cohort_rejected(conn, settings):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="choose your cohort"):
         sign_up(conn, settings, cohort="Nope")
 
 
@@ -91,7 +92,7 @@ def test_alumni_type_their_cohort_and_staff_have_none(conn, settings):
     sign_up(conn, settings, code=settings.alumni_code, cohort="Cohort 2023")
     sign_up(conn, settings, email="s@example.com", code=settings.staff_code)
     assert [row["cohort"] for row in users(conn)] == ["Cohort 2023", None]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="type your cohort"):
         sign_up(conn, settings, email="b@example.com",
                 code=settings.alumni_code, cohort=" ")
 
@@ -236,3 +237,41 @@ def test_each_role_uses_its_own_cohort_box(client, conn, settings):
         settings, email="b@example.com", code=settings.alumni_code))
     assert response.status_code == 400
     assert len(users(conn)) == 1
+
+
+@pytest.mark.parametrize("field, value", [
+    ("name", "n" * 81),
+    ("email", "e" * 243 + "@example.com"),  # 255 characters
+    ("cohort", "c" * 41),
+])
+def test_over_long_input_rejected(conn, settings, field, value):
+    changes = {"code": settings.alumni_code, field: value}
+    with pytest.raises(ValueError, match="characters or fewer"):
+        sign_up(conn, settings, **changes)
+    assert users(conn) == []
+
+
+def test_over_long_login_email_is_not_stored(client, conn):
+    response = client.post(
+        "/login", data={"email": "e" * 10_000, "password": "nope"})
+    assert response.status_code == 400
+    assert conn.execute("SELECT COUNT(*) FROM failed_tries").fetchone()[0] == 0
+
+
+def test_typed_html_is_shown_as_text(client, settings):
+    client.post("/signup", data=signup_form(settings, name="<script>x</script>"))
+    home = client.get("/").text
+    assert "&lt;script&gt;" in home
+    assert "<script>x" not in home
+
+
+def test_failed_signup_asks_for_code_again(client, settings):
+    response = client.post(
+        "/signup", data=signup_form(settings, password="short77"))
+    assert "enter your invite code and password again" in response.text
+
+
+@pytest.mark.parametrize("path", ["/signup", "/login"])
+def test_page_title_says_there_was_an_error(client, path):
+    assert "<title>Error:" not in client.get(path).text
+    assert "<title>Error:" in client.post(path, data={}).text

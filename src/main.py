@@ -107,6 +107,10 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/login")
     def login(request: Request, email: str = Form(""), password: str = Form(""),
               conn: sqlite3.Connection = Depends(get_conn)):
+        # Refused before counting, so a huge "email" is never stored.
+        if len(email.strip()) > auth.MAX_EMAIL:
+            return page(request, "login.html", 400,
+                        error="Wrong email or password.", email="")
         key = f"login:{email.strip().lower()}"
         if auth.is_blocked(conn, key, time.time()):
             return page(request, "login.html", 429, error=BLOCKED, email=email)

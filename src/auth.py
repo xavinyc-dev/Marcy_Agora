@@ -8,6 +8,9 @@ import sqlite3
 from src.config import COHORTS, Settings
 
 MIN_PASSWORD = 8
+MAX_NAME = 80
+MAX_EMAIL = 254  # the longest real email address
+MAX_COHORT = 40
 MAX_TRIES = 5
 WINDOW = 15 * 60  # seconds
 
@@ -69,6 +72,11 @@ def sign_up(conn: sqlite3.Connection, settings: Settings, *, name: str,
         raise ValueError("Please type your cohort.")
     if role == "staff":
         cohort = None
+    for label, value, limit in (("name", name, MAX_NAME),
+                                ("email", email, MAX_EMAIL),
+                                ("cohort", cohort or "", MAX_COHORT)):
+        if len(value) > limit:
+            raise ValueError(f"Your {label} must be {limit} characters or fewer.")
 
     try:
         with conn:  # saves on success, undoes on error
