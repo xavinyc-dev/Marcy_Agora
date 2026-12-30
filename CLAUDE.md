@@ -45,3 +45,10 @@ Review and models:
 ## Interview prep
 - Explain new ideas for a beginner. Ask the owner to explain the code back and correct mistakes clearly.
 - After each milestone, remind the owner to write notes in `ai/` in their own words. Don't write them for the owner.
+
+## Commit messages
+- Use Conventional Commits, e.g. `feat(offices): add editable fellow profiles`.
+- For implementation commits, the body says what changed, why, how the key parts work, tradeoffs and how it was verified. Keep it proportional.
+- Before committing, check the staged files for secrets, private data, databases and `.venv`, and run `pytest`. Record only results actually seen.
+- One coherent change per commit, ideally one per milestone. No vague subjects.
+- After each commit, explain it for a beginner: message and hash, key files, what it does, main decision, test results, code and SQL to understand, and a `git show` example.
