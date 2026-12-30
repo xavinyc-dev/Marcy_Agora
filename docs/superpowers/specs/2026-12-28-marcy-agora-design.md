@@ -138,6 +138,7 @@ Earlier ideas set aside: a "free now" help finder, a directory, cohort bingo, a 
 
 - Everything except the login and sign-up pages requires login.
 - Sign-up needs an invite code. Fellows, alumni and staff have different codes, so nobody can simply claim to be staff.
+- Everyone gives a first and a last name, so people can tell who is who.
 - Fellows choose their cohort at sign-up and can't change it later, so cross-cohort counts stay honest.
 - Repeated wrong passwords or invite codes are slowed down, so they can't be guessed quickly.
 - Passwords are stored hashed, never as plain text. Secrets and codes live in `.env`.

@@ -65,9 +65,9 @@
 **Interfaces, produces:**
 - `config.Settings(db_path: str, secret_key: str, fellow_code: str, alumni_code: str, staff_code: str)`, `config.load_settings() -> Settings`, `config.COHORTS: list[str]`
 - `db.connect(path: str) -> sqlite3.Connection` (rows by name, foreign keys on), `db.init(conn) -> None`
-- Table `users(id, email unique, password_hash, name, role, cohort, intro, ask_me)`; `email` is for login only and never shown to others
+- Table `users(id, email unique, password_hash, first_name, last_name, role, cohort, intro, ask_me)`; `email` is for login only and never shown to others
 - `auth.hash_password(password: str) -> str` and `auth.check_password(password: str, stored: str) -> bool`, using `hashlib.scrypt` with a random salt per password
-- `auth.sign_up(conn, settings, *, name, email, password, code, cohort) -> int` (user id; raises `ValueError` with a message for the page)
+- `auth.sign_up(conn, settings, *, first_name, last_name, email, password, code, cohort) -> int` (user id; raises `ValueError` with a message for the page)
 - `auth.log_in(conn, email, password) -> int | None`
 - Table `failed_tries(key, tried_at)`; `auth.record_failure(conn, key: str, now: float) -> None`; `auth.is_blocked(conn, key: str, now: float) -> bool`. Keys are `login:<lowercase email>` and `code:<client address>`. Blocked requests get status 429 and a clear message.
 - `main.create_app(settings: Settings) -> FastAPI`; `main.current_user` dependency that redirects to `/login` when logged out
@@ -85,7 +85,7 @@
   - `test_wrong_password`: `log_in` returns `None`
   - `test_blocked_after_five_failures`: not blocked after 4, blocked after 5, not blocked 15 minutes later
   - `test_blocked_login_rejects_right_password`: after 5 wrong tries, the right password returns 429 and no session
-  - `test_failed_signup_keeps_name`: the 400 page still contains the typed name and not the password
+  - `test_failed_signup_keeps_both_names`: the 400 page still contains the typed first and last names and not the password
 - [ ] **Step 3:** Run `pytest tests/test_auth.py -v`. Expected: FAIL, modules missing.
 - [ ] **Step 4:** Implement the interfaces and routes `GET/POST /signup`, `GET/POST /login`, `POST /logout`, `GET /`. Use Starlette `SessionMiddleware` with `same_site="lax"`; the session holds only the user id.
 - [ ] **Step 5:** Run `pytest -v`. Expected: all PASS.
@@ -103,9 +103,9 @@
 - `offices.clean_link(url: str, host: str = "") -> str` (blank stays blank; raises `ValueError`)
 - `offices.set_contacts(conn, user_id, values: dict[str, str], main: str = "") -> None` replaces the person's whole list; blanks are not stored. `email` must look like an email address, `discord` is plain text, and the rest go through `clean_link`. Raises `ValueError` and changes nothing if any value is bad or `main` is blank in `values`.
 - `offices.get_office(conn, user_id) -> dict | None` (keys `user`, `contacts`, `items`; never includes the password hash or login email)
-- `offices.update_profile(conn, user_id, *, name: str, intro: str, ask_me: str) -> None` (blank name raises `ValueError`; `ask_me` shows as "Ask me about..." and is hidden when blank)
+- `offices.update_profile(conn, user_id, *, first_name: str, last_name: str, intro: str, ask_me: str) -> None` (a blank first or last name raises `ValueError`; `ask_me` shows as "Ask me about..." and is hidden when blank)
 - `offices.add_item(conn, user_id, kind, label, note="", link="") -> int`; `offices.delete_item(conn, user_id, item_id) -> bool`
-- `offices.list_people(conn, viewer_id) -> list[dict]`, other cohorts first, then by name
+- `offices.list_people(conn, viewer_id) -> list[dict]`, other cohorts first, then by last name and first name
 
 - [ ] **Step 1:** Write failing tests:
   - `test_unsafe_links_rejected`: `javascript:alert(1)`, `ftp://x.org` and `github.com/me` raise `ValueError`

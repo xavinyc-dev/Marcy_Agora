@@ -33,7 +33,8 @@ def current_user(request: Request,
                  conn: sqlite3.Connection = Depends(get_conn)) -> sqlite3.Row:
     """The logged-in person. Anyone else is sent to the login page."""
     user = conn.execute(
-        "SELECT id, name, role, cohort FROM users WHERE id = ?",
+        "SELECT id, first_name, last_name, role, cohort FROM users "
+        "WHERE id = ?",
         (request.session.get("user_id"),),
     ).fetchone()
     if user is None:
@@ -79,12 +80,13 @@ def create_app(settings: Settings) -> FastAPI:
         return signup_page(request)
 
     @app.post("/signup")
-    def signup(request: Request, name: str = Form(""), email: str = Form(""),
+    def signup(request: Request, first_name: str = Form(""),
+               last_name: str = Form(""), email: str = Form(""),
                password: str = Form(""), code: str = Form(""),
                cohort: str = Form(""), alumni_cohort: str = Form(""),
                conn: sqlite3.Connection = Depends(get_conn)):
-        typed = dict(name=name, email=email, cohort=cohort,
-                     alumni_cohort=alumni_cohort)
+        typed = dict(first_name=first_name, last_name=last_name, email=email,
+                     cohort=cohort, alumni_cohort=alumni_cohort)
         key = f"code:{request.client.host}"
         if auth.is_blocked(conn, key, time.time()):
             return signup_page(request, 429, BLOCKED, **typed)
@@ -92,8 +94,9 @@ def create_app(settings: Settings) -> FastAPI:
             # The code decides the role, and the role decides which box counts.
             role = auth.role_for(settings, code)
             user_id = auth.sign_up(
-                conn, settings, name=name, email=email, password=password,
-                code=code, cohort=alumni_cohort if role == "alumni" else cohort)
+                conn, settings, first_name=first_name, last_name=last_name,
+                email=email, password=password, code=code,
+                cohort=alumni_cohort if role == "alumni" else cohort)
         except ValueError as error:
             if isinstance(error, auth.WrongCode):
                 auth.record_failure(conn, key, time.time())

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<h1>Welcome, {{ user.name }}</h1>
+<h1>Welcome, {{ user.first_name }} {{ user.last_name }}</h1>
 <dl>
   <dt>Role</dt><dd>{{ user.role|capitalize }}</dd>
   {% if user.cohort %}<dt>Cohort</dt><dd>{{ user.cohort }}</dd>{% endif %}

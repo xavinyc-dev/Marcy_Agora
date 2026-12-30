@@ -8,7 +8,7 @@ import sqlite3
 from src.config import COHORTS, Settings
 
 MIN_PASSWORD = 8
-MAX_NAME = 80
+MAX_NAME = 40  # each of first and last name
 MAX_EMAIL = 254  # the longest real email address
 MAX_COHORT = 40
 MAX_TRIES = 5
@@ -53,14 +53,18 @@ def role_for(settings: Settings, code: str) -> str:
     raise WrongCode(WRONG_CODE)
 
 
-def sign_up(conn: sqlite3.Connection, settings: Settings, *, name: str,
-            email: str, password: str, code: str, cohort: str) -> int:
+def sign_up(conn: sqlite3.Connection, settings: Settings, *, first_name: str,
+            last_name: str, email: str, password: str, code: str,
+            cohort: str) -> int:
     # The code is checked first: without one, nobody learns anything else.
     role = role_for(settings, code)
-    name, email, cohort = name.strip(), email.strip().lower(), cohort.strip()
+    first_name, last_name = first_name.strip(), last_name.strip()
+    email, cohort = email.strip().lower(), cohort.strip()
 
-    if not name:
-        raise ValueError("Please enter your name.")
+    if not first_name:
+        raise ValueError("Please enter your first name.")
+    if not last_name:
+        raise ValueError("Please enter your last name.")
     local, _, domain = email.partition("@")
     if not local or "." not in domain or " " in email:
         raise ValueError("Please enter a valid email address.")
@@ -72,7 +76,8 @@ def sign_up(conn: sqlite3.Connection, settings: Settings, *, name: str,
         raise ValueError("Please type your cohort.")
     if role == "staff":
         cohort = None
-    for label, value, limit in (("name", name, MAX_NAME),
+    for label, value, limit in (("first name", first_name, MAX_NAME),
+                                ("last name", last_name, MAX_NAME),
                                 ("email", email, MAX_EMAIL),
                                 ("cohort", cohort or "", MAX_COHORT)):
         if len(value) > limit:
@@ -81,9 +86,11 @@ def sign_up(conn: sqlite3.Connection, settings: Settings, *, name: str,
     try:
         with conn:  # saves on success, undoes on error
             cursor = conn.execute(
-                "INSERT INTO users (email, password_hash, name, role, cohort) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (email, hash_password(password), name, role, cohort),
+                "INSERT INTO users "
+                "(email, password_hash, first_name, last_name, role, cohort) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (email, hash_password(password), first_name, last_name,
+                 role, cohort),
             )
     except sqlite3.IntegrityError:  # the UNIQUE rule on email
         raise ValueError("That email already has an account. Try logging in.")

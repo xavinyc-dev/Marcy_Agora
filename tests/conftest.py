@@ -34,10 +34,12 @@ def client(settings):
 @pytest.fixture
 def make_user(conn, settings):
     def make(name, role="fellow", cohort="Allagi"):
+        first, _, last = name.partition(" ")
         return auth.sign_up(
             conn,
             settings,
-            name=name,
+            first_name=first,
+            last_name=last or "Example",
             email=f"{name.lower().replace(' ', '.')}@example.com",
             password="password123",
             code=getattr(settings, f"{role}_code"),
