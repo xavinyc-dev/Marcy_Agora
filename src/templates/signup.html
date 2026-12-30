@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<h1>Sign up</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/signup">
+  <label for="code">Invite code</label>
+  <input id="code" name="code" autocomplete="off" required>
+
+  <label for="name">Name</label>
+  <input id="name" name="name" autocomplete="name" value="{{ typed.name }}" required>
+
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" autocomplete="email" value="{{ typed.email }}" required>
+
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-help">
+  <p class="help" id="password-help">At least 8 characters.</p>
+
+  <label for="cohort">Cohort (fellows)</label>
+  <select id="cohort" name="cohort">
+    <option value="">Choose your cohort</option>
+    {% for cohort in cohorts %}
+    <option {% if typed.cohort == cohort %}selected{% endif %}>{{ cohort }}</option>
+    {% endfor %}
+  </select>
+
+  <label for="alumni_cohort">Cohort (alumni)</label>
+  <input id="alumni_cohort" name="alumni_cohort" value="{{ typed.alumni_cohort }}" aria-describedby="cohort-help">
+  <p class="help" id="cohort-help">Staff can leave both cohort boxes empty.</p>
+
+  <button>Create account</button>
+</form>
+<p>Have an account? <a href="/login">Log in</a></p>
+{% endblock %}

@@ -23,6 +23,7 @@ build/
 # Data you shouldn't commit (large or private). Add your own paths.
 *.sqlite
 *.db
+*.db-*
 data/private/
 
 # Editors and operating systems

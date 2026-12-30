@@ -1,0 +1,48 @@
+/* Plain black, white and gray for now. The hallway look comes in piece 3. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #fff;
+  color: #161717;
+  font: 16px/1.5 Inter, "Avenir Next", system-ui, sans-serif;
+  overflow-wrap: anywhere; /* long names never cause sideways scrolling */
+}
+h1 { font: 500 2rem/1.15 Newsreader, Georgia, serif; }
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #ccc;
+}
+.brand { font-family: Newsreader, Georgia, serif; font-size: 1.25rem; }
+main { max-width: 28rem; margin: 0 auto; padding: 1rem; }
+label { display: block; margin-top: 1rem; font-weight: 600; }
+input, select, button {
+  font: inherit;
+  min-height: 44px; /* big enough to tap */
+  border-radius: 4px;
+}
+input, select {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid #6b6b6b;
+  background: #fff;
+  color: inherit;
+}
+button {
+  margin-top: 1.25rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid #161717;
+  background: #161717;
+  color: #fff;
+  cursor: pointer;
+}
+button.quiet { margin: 0; background: #fff; color: #161717; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid #161717; outline-offset: 2px; }
+.help { margin: 0.25rem 0 0; color: #555; font-size: 0.875rem; }
+.error { padding: 0.75rem; border: 2px solid #161717; font-weight: 600; }
+dt { font-weight: 600; }
+dd { margin: 0 0 0.5rem; }

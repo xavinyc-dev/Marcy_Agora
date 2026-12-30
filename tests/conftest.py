@@ -1,0 +1,47 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from src import auth, db
+from src.config import Settings
+from src.main import create_app
+
+
+@pytest.fixture
+def settings(tmp_path):
+    # A throwaway database per test, and made-up secrets.
+    return Settings(
+        db_path=str(tmp_path / "test.db"),
+        secret_key="test-secret",
+        fellow_code="fellow-code",
+        alumni_code="alumni-code",
+        staff_code="staff-code",
+    )
+
+
+@pytest.fixture
+def conn(settings):
+    connection = db.connect(settings.db_path)
+    db.init(connection)
+    yield connection
+    connection.close()
+
+
+@pytest.fixture
+def client(settings):
+    return TestClient(create_app(settings), follow_redirects=False)
+
+
+@pytest.fixture
+def make_user(conn, settings):
+    def make(name, role="fellow", cohort="Allagi"):
+        return auth.sign_up(
+            conn,
+            settings,
+            name=name,
+            email=f"{name.lower().replace(' ', '.')}@example.com",
+            password="password123",
+            code=getattr(settings, f"{role}_code"),
+            cohort=cohort,
+        )
+
+    return make
