@@ -162,7 +162,7 @@ def test_signup_logs_in_and_logout_logs_out(client, settings):
     home = client.get("/")
     assert home.status_code == 200
     assert "Ana Example" in home.text
-    assert "fellow" in home.text
+    assert "<dd>Fellow</dd>" in home.text
     assert "Allagi" in home.text
     assert client.post("/logout").headers["location"] == "/login"
     assert client.get("/").status_code == 303
