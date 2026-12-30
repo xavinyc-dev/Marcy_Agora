@@ -1,3 +1,8 @@
+"""Tests for accounts: sign-up, login and security.
+
+Each test gets its own temporary database (see conftest.py).
+"""
+
 import sqlite3
 
 import pytest
@@ -5,7 +10,13 @@ import pytest
 from src import auth, config, db
 
 
+# ----------------------------------------------------------------------
+# Helpers: shortcuts the tests share
+# ----------------------------------------------------------------------
+
+
 def sign_up(conn, settings, **changes):
+    """Create an account for Ana; a test passes only the fields it changes."""
     fields = dict(
         first_name="Ana",
         last_name="Example",
@@ -19,6 +30,7 @@ def sign_up(conn, settings, **changes):
 
 
 def signup_form(settings, **changes):
+    """Build the data the sign-up page would send."""
     form = dict(
         first_name="Ana",
         last_name="Example",
@@ -32,51 +44,44 @@ def signup_form(settings, **changes):
 
 
 def users(conn):
+    """Every saved account, oldest first."""
     return conn.execute("SELECT * FROM users ORDER BY id").fetchall()
 
 
-def test_home_requires_login(client):
-    response = client.get("/")
-    assert response.status_code == 303
-    assert response.headers["location"] == "/login"
+# ----------------------------------------------------------------------
+# Sign-up: invite codes and roles
+# ----------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("role", ["fellow", "alumni", "staff"])
 def test_code_sets_role(conn, settings, role):
+    """Each invite code gives its own role."""
     sign_up(conn, settings, code=getattr(settings, f"{role}_code"))
     assert users(conn)[0]["role"] == role
 
 
 def test_wrong_code_rejected(conn, settings):
+    """A wrong code creates no account."""
     with pytest.raises(auth.WrongCode):
         sign_up(conn, settings, code="guess")
     assert users(conn) == []
 
 
 def test_non_english_code_is_just_wrong(conn, settings):
+    """An accented code is rejected normally instead of crashing."""
     with pytest.raises(auth.WrongCode):
         sign_up(conn, settings, code="códe")
 
 
-def test_password_is_hashed(conn, settings):
-    sign_up(conn, settings)
-    sign_up(conn, settings, email="ben@example.com")
-    first, second = (row["password_hash"] for row in users(conn))
-    assert "password123" not in first
-    assert first != second
+def test_role_added_to_form_is_ignored(client, conn, settings):
+    """Adding role=staff to the form does not make a fellow into staff."""
+    client.post("/signup", data=signup_form(settings, role="staff"))
+    assert users(conn)[0]["role"] == "fellow"
 
 
-def test_duplicate_email_any_case(conn, settings):
-    sign_up(conn, settings, email="Ana@example.com")
-    with pytest.raises(ValueError, match="already"):
-        sign_up(conn, settings, email="ana@example.com")
-    assert len(users(conn)) == 1
-
-
-def test_short_password_rejected(conn, settings):
-    with pytest.raises(ValueError, match="at least 8"):
-        sign_up(conn, settings, password="1234567")
-    assert sign_up(conn, settings, password="12345678")
+# ----------------------------------------------------------------------
+# Sign-up: checking what was typed
+# ----------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("field, value, message", [
@@ -84,17 +89,67 @@ def test_short_password_rejected(conn, settings):
     ("last_name", "   ", "your last name"),
     ("email", "not-an-email", "valid email")])
 def test_blank_name_and_bad_email_rejected(conn, settings, field, value, message):
+    """A blank first or last name, or a bad email, is refused."""
     with pytest.raises(ValueError, match=message):
         sign_up(conn, settings, **{field: value})
     assert users(conn) == []
 
 
+def test_realistic_names_are_kept_as_typed(conn, settings):
+    """Hyphens, apostrophes and spaces in names are kept."""
+    sign_up(conn, settings, first_name=" Mary-Jane ", last_name="O'Neil De La Cruz")
+    row = users(conn)[0]
+    assert row["first_name"] == "Mary-Jane"
+    assert row["last_name"] == "O'Neil De La Cruz"
+
+
+def test_forty_character_names_are_accepted(conn, settings):
+    """A name exactly at the 40-character limit is allowed."""
+    assert sign_up(conn, settings, first_name="f" * 40, last_name="l" * 40)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("first_name", "n" * 41),
+    ("last_name", "n" * 41),
+    ("email", "e" * 243 + "@example.com"),  # 255 characters
+    ("cohort", "c" * 41),
+])
+def test_over_long_input_rejected(conn, settings, field, value):
+    """Input one step past a length limit is refused."""
+    changes = {"code": settings.alumni_code, field: value}
+    with pytest.raises(ValueError, match="characters or fewer"):
+        sign_up(conn, settings, **changes)
+    assert users(conn) == []
+
+
+def test_short_password_rejected(conn, settings):
+    """A 7-character password is refused and 8 is accepted."""
+    with pytest.raises(ValueError, match="at least 8"):
+        sign_up(conn, settings, password="1234567")
+    assert sign_up(conn, settings, password="12345678")
+
+
+def test_duplicate_email_any_case(conn, settings):
+    """One email can't have two accounts, even with different capitals."""
+    sign_up(conn, settings, email="Ana@example.com")
+    with pytest.raises(ValueError, match="already"):
+        sign_up(conn, settings, email="ana@example.com")
+    assert len(users(conn)) == 1
+
+
+# ----------------------------------------------------------------------
+# Sign-up: cohorts
+# ----------------------------------------------------------------------
+
+
 def test_unknown_cohort_rejected(conn, settings):
+    """A fellow can't choose a cohort that isn't on the list."""
     with pytest.raises(ValueError, match="choose your cohort"):
         sign_up(conn, settings, cohort="Nope")
 
 
 def test_alumni_type_their_cohort_and_staff_have_none(conn, settings):
+    """Alumni must type a cohort; staff are saved without one."""
     sign_up(conn, settings, code=settings.alumni_code, cohort="Cohort 2023")
     sign_up(conn, settings, email="s@example.com", code=settings.staff_code)
     assert [row["cohort"] for row in users(conn)] == ["Cohort 2023", None]
@@ -103,67 +158,39 @@ def test_alumni_type_their_cohort_and_staff_have_none(conn, settings):
                 code=settings.alumni_code, cohort=" ")
 
 
-def test_wrong_password(conn, settings):
-    user_id = sign_up(conn, settings)
-    assert auth.log_in(conn, "ana@example.com", "wrong-password") is None
-    assert auth.log_in(conn, "nobody@example.com", "password123") is None
-    assert auth.log_in(conn, " ANA@example.com ", "password123") == user_id
+def test_alumni_form_field_is_used(client, conn, settings):
+    """The alumni cohort box is saved for alumni."""
+    client.post("/signup", data=signup_form(
+        settings, code=settings.alumni_code, alumni_cohort="Cohort 2023"))
+    assert users(conn)[0]["cohort"] == "Cohort 2023"
 
 
-def test_blocked_after_five_failures(conn):
-    for _ in range(4):
-        auth.record_failure(conn, "login:ana@example.com", 1000)
-    assert not auth.is_blocked(conn, "login:ana@example.com", 1001)
-    auth.record_failure(conn, "login:ana@example.com", 1000)
-    assert auth.is_blocked(conn, "login:ana@example.com", 1001)
-    assert not auth.is_blocked(conn, "login:ana@example.com", 1000 + 15 * 60)
-
-
-def test_blocked_login_rejects_right_password(client, conn, settings):
-    sign_up(conn, settings)
-    for _ in range(5):
-        client.post("/login", data={"email": "ana@example.com", "password": "no"})
-    response = client.post(
-        "/login", data={"email": "ANA@example.com", "password": "password123"})
-    assert response.status_code == 429
-    assert "Too many" in response.text
-    assert client.get("/").status_code == 303
-
-
-def test_blocked_signup_rejects_right_code(client, conn, settings):
-    for _ in range(5):
-        client.post("/signup", data=signup_form(settings, code="guess"))
-    response = client.post("/signup", data=signup_form(settings))
-    assert response.status_code == 429
-    assert users(conn) == []
-
-
-def test_login_does_not_reveal_who_has_an_account(client, conn, settings):
-    sign_up(conn, settings)
-    known = client.post(
-        "/login", data={"email": "ana@example.com", "password": "nope"})
-    unknown = client.post(
-        "/login", data={"email": "zed@example.com", "password": "nope"})
-    assert known.status_code == unknown.status_code == 400
-    assert known.text.replace("ana@", "zed@") == unknown.text
-
-
-def test_failed_signup_keeps_both_names(client, settings):
-    response = client.post(
-        "/signup", data=signup_form(settings, password="short77"))
+def test_each_role_uses_its_own_cohort_box(client, conn, settings):
+    # A fellow who also typed in the alumni box keeps their dropdown choice.
+    """Fellows use the dropdown and alumni use the text box."""
+    client.post("/signup", data=signup_form(settings, alumni_cohort="2026"))
+    assert [row["cohort"] for row in users(conn)] == ["Allagi"]
+    # An alum who only used the fellows' dropdown is asked to type theirs.
+    response = client.post("/signup", data=signup_form(
+        settings, email="b@example.com", code=settings.alumni_code))
     assert response.status_code == 400
-    assert 'value="Ana"' in response.text
-    assert 'value="Example"' in response.text
-    assert "short77" not in response.text
+    assert len(users(conn)) == 1
 
 
-def test_empty_form_shows_a_message(client):
-    response = client.post("/signup", data={})
-    assert response.status_code == 400
-    assert 'role="alert"' in response.text
+# ----------------------------------------------------------------------
+# Login, logout and protected pages
+# ----------------------------------------------------------------------
+
+
+def test_home_requires_login(client):
+    """A visitor who isn't logged in is sent to the login page."""
+    response = client.get("/")
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
 
 
 def test_signup_logs_in_and_logout_logs_out(client, settings):
+    """Signing up logs you in, and logging out ends that."""
     response = client.post("/signup", data=signup_form(settings))
     assert response.status_code == 303
     home = client.get("/")
@@ -175,31 +202,162 @@ def test_signup_logs_in_and_logout_logs_out(client, settings):
     assert client.get("/").status_code == 303
 
 
-def test_role_added_to_form_is_ignored(client, conn, settings):
-    client.post("/signup", data=signup_form(settings, role="staff"))
-    assert users(conn)[0]["role"] == "fellow"
+def test_login_through_the_page(client, conn, settings):
+    """The right email and password log in through the login form."""
+    sign_up(conn, settings)
+    response = client.post(
+        "/login", data={"email": "ana@example.com", "password": "password123"})
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    assert "Ana Example" in client.get("/").text
 
 
-def test_alumni_form_field_is_used(client, conn, settings):
-    client.post("/signup", data=signup_form(
-        settings, code=settings.alumni_code, alumni_cohort="Cohort 2023"))
-    assert users(conn)[0]["cohort"] == "Cohort 2023"
+def test_wrong_password(conn, settings):
+    """Only the right email and password pair is accepted."""
+    user_id = sign_up(conn, settings)
+    assert auth.log_in(conn, "ana@example.com", "wrong-password") is None
+    assert auth.log_in(conn, "nobody@example.com", "password123") is None
+    assert auth.log_in(conn, " ANA@example.com ", "password123") == user_id
 
 
 def test_session_of_missing_user_is_logged_out(client, conn, settings):
+    """A login for an account that no longer exists stops working."""
     client.post("/signup", data=signup_form(settings))
     conn.execute("DELETE FROM users")
     conn.commit()
     assert client.get("/").status_code == 303
 
 
+# ----------------------------------------------------------------------
+# Security: passwords, guessing and privacy
+# ----------------------------------------------------------------------
+
+
+def test_password_is_hashed(conn, settings):
+    """Passwords are never stored as text, and equal ones look different."""
+    sign_up(conn, settings)
+    sign_up(conn, settings, email="ben@example.com")
+    first, second = (row["password_hash"] for row in users(conn))
+    assert "password123" not in first
+    assert first != second
+
+
+def test_blocked_after_five_failures(conn):
+    """Five wrong tries block, and the block ends after 15 minutes."""
+    for _ in range(4):
+        auth.record_failure(conn, "login:ana@example.com", 1000)
+    assert not auth.is_blocked(conn, "login:ana@example.com", 1001)
+    auth.record_failure(conn, "login:ana@example.com", 1000)
+    assert auth.is_blocked(conn, "login:ana@example.com", 1001)
+    assert not auth.is_blocked(conn, "login:ana@example.com", 1000 + 15 * 60)
+
+
+def test_blocked_login_rejects_right_password(client, conn, settings):
+    """While login is blocked, even the right password is refused."""
+    sign_up(conn, settings)
+    for _ in range(5):
+        client.post("/login", data={"email": "ana@example.com", "password": "no"})
+    response = client.post(
+        "/login", data={"email": "ANA@example.com", "password": "password123"})
+    assert response.status_code == 429
+    assert "Too many" in response.text
+    assert client.get("/").status_code == 303
+
+
+def test_blocked_signup_rejects_right_code(client, conn, settings):
+    """While sign-up is blocked, even the right code is refused."""
+    for _ in range(5):
+        client.post("/signup", data=signup_form(settings, code="guess"))
+    response = client.post("/signup", data=signup_form(settings))
+    assert response.status_code == 429
+    assert users(conn) == []
+
+
+def test_only_wrong_codes_count_as_signup_guesses(client, settings):
+    """Ordinary form mistakes don't count towards the block."""
+    for _ in range(5):
+        client.post("/signup", data=signup_form(settings, password="short"))
+    assert client.post("/signup", data=signup_form(settings)).status_code == 303
+
+
+def test_login_does_not_reveal_who_has_an_account(client, conn, settings):
+    """A wrong password and an unknown email give the same page."""
+    sign_up(conn, settings)
+    known = client.post(
+        "/login", data={"email": "ana@example.com", "password": "nope"})
+    unknown = client.post(
+        "/login", data={"email": "zed@example.com", "password": "nope"})
+    assert known.status_code == unknown.status_code == 400
+    assert known.text.replace("ana@", "zed@") == unknown.text
+
+
+def test_over_long_login_email_is_not_stored(client, conn):
+    """A huge login email is refused without being saved."""
+    response = client.post(
+        "/login", data={"email": "e" * 10_000, "password": "nope"})
+    assert response.status_code == 400
+    assert conn.execute("SELECT COUNT(*) FROM failed_tries").fetchone()[0] == 0
+
+
+def test_typed_html_is_shown_as_text(client, settings):
+    """HTML typed into a name is displayed, never run."""
+    client.post("/signup",
+                data=signup_form(settings, first_name="<script>x</script>"))
+    home = client.get("/").text
+    assert "&lt;script&gt;" in home
+    assert "<script>x" not in home
+
+
+# ----------------------------------------------------------------------
+# Messages on the pages
+# ----------------------------------------------------------------------
+
+
+def test_empty_form_shows_a_message(client):
+    """Sending an empty sign-up form shows an error."""
+    response = client.post("/signup", data={})
+    assert response.status_code == 400
+    assert 'role="alert"' in response.text
+
+
+def test_failed_signup_keeps_both_names(client, settings):
+    """A failed sign-up keeps the names but never the password."""
+    response = client.post(
+        "/signup", data=signup_form(settings, password="short77"))
+    assert response.status_code == 400
+    assert 'value="Ana"' in response.text
+    assert 'value="Example"' in response.text
+    assert "short77" not in response.text
+
+
+def test_failed_signup_asks_for_code_again(client, settings):
+    """A failed sign-up says to enter the code and password again."""
+    response = client.post(
+        "/signup", data=signup_form(settings, password="short77"))
+    assert "enter your invite code and password again" in response.text
+
+
+@pytest.mark.parametrize("path", ["/signup", "/login"])
+def test_page_title_says_there_was_an_error(client, path):
+    '''The page title starts with "Error:" only after a failure.'''
+    assert "<title>Error:" not in client.get(path).text
+    assert "<title>Error:" in client.post(path, data={}).text
+
+
 def test_unknown_page_is_friendly(client):
+    '''An unknown address shows a friendly "Page not found".'''
     response = client.get("/nope")
     assert response.status_code == 404
     assert "Page not found" in response.text
 
 
+# ----------------------------------------------------------------------
+# App settings
+# ----------------------------------------------------------------------
+
+
 def set_env(monkeypatch, **values):
+    """Set fake settings without reading the real .env file."""
     monkeypatch.setattr(config, "load_dotenv", lambda *a, **k: None)
     env = {"SECRET_KEY": "s", "FELLOW_CODE": "f",
            "ALUMNI_CODE": "a", "STAFF_CODE": "t"}
@@ -209,90 +367,22 @@ def set_env(monkeypatch, **values):
 
 
 def test_missing_setting_stops_with_its_name(monkeypatch):
+    """The app won't start with a setting missing, and says which."""
     set_env(monkeypatch, STAFF_CODE="")
     with pytest.raises(RuntimeError, match="STAFF_CODE"):
         config.load_settings()
 
 
 def test_matching_invite_codes_stop_the_app(monkeypatch):
+    """The app won't start if two roles share a code."""
     set_env(monkeypatch, STAFF_CODE="f")
     with pytest.raises(RuntimeError, match="different"):
         config.load_settings()
 
 
-def test_login_through_the_page(client, conn, settings):
-    sign_up(conn, settings)
-    response = client.post(
-        "/login", data={"email": "ana@example.com", "password": "password123"})
-    assert response.status_code == 303
-    assert response.headers["location"] == "/"
-    assert "Ana Example" in client.get("/").text
-
-
-def test_only_wrong_codes_count_as_signup_guesses(client, settings):
-    for _ in range(5):
-        client.post("/signup", data=signup_form(settings, password="short"))
-    assert client.post("/signup", data=signup_form(settings)).status_code == 303
-
-
-def test_each_role_uses_its_own_cohort_box(client, conn, settings):
-    # A fellow who also typed in the alumni box keeps their dropdown choice.
-    client.post("/signup", data=signup_form(settings, alumni_cohort="2026"))
-    assert [row["cohort"] for row in users(conn)] == ["Allagi"]
-    # An alum who only used the fellows' dropdown is asked to type theirs.
-    response = client.post("/signup", data=signup_form(
-        settings, email="b@example.com", code=settings.alumni_code))
-    assert response.status_code == 400
-    assert len(users(conn)) == 1
-
-
-@pytest.mark.parametrize("field, value", [
-    ("first_name", "n" * 41),
-    ("last_name", "n" * 41),
-    ("email", "e" * 243 + "@example.com"),  # 255 characters
-    ("cohort", "c" * 41),
-])
-def test_over_long_input_rejected(conn, settings, field, value):
-    changes = {"code": settings.alumni_code, field: value}
-    with pytest.raises(ValueError, match="characters or fewer"):
-        sign_up(conn, settings, **changes)
-    assert users(conn) == []
-
-
-def test_over_long_login_email_is_not_stored(client, conn):
-    response = client.post(
-        "/login", data={"email": "e" * 10_000, "password": "nope"})
-    assert response.status_code == 400
-    assert conn.execute("SELECT COUNT(*) FROM failed_tries").fetchone()[0] == 0
-
-
-def test_typed_html_is_shown_as_text(client, settings):
-    client.post("/signup", data=signup_form(settings, first_name="<script>x</script>"))
-    home = client.get("/").text
-    assert "&lt;script&gt;" in home
-    assert "<script>x" not in home
-
-
-def test_failed_signup_asks_for_code_again(client, settings):
-    response = client.post(
-        "/signup", data=signup_form(settings, password="short77"))
-    assert "enter your invite code and password again" in response.text
-
-
-@pytest.mark.parametrize("path", ["/signup", "/login"])
-def test_page_title_says_there_was_an_error(client, path):
-    assert "<title>Error:" not in client.get(path).text
-    assert "<title>Error:" in client.post(path, data={}).text
-
-
-def test_realistic_names_are_kept_as_typed(conn, settings):
-    sign_up(conn, settings, first_name=" Mary-Jane ", last_name="O'Neil De La Cruz")
-    row = users(conn)[0]
-    assert (row["first_name"], row["last_name"]) == ("Mary-Jane", "O'Neil De La Cruz")
-
-
-def test_forty_character_names_are_accepted(conn, settings):
-    assert sign_up(conn, settings, first_name="f" * 40, last_name="l" * 40)
+# ----------------------------------------------------------------------
+# Database change: one name column becomes first and last
+# ----------------------------------------------------------------------
 
 
 # The users table as it was before first and last names.
@@ -312,6 +402,7 @@ CREATE TABLE users (
 
 @pytest.fixture
 def old_conn(tmp_path):
+    """A database in the old layout, holding three made-up accounts."""
     connection = db.connect(str(tmp_path / "old.db"))
     connection.executescript(OLD_USERS)
     stored = auth.hash_password("password123")
@@ -329,12 +420,14 @@ def old_conn(tmp_path):
 
 
 def kept(conn):
+    """The columns the change must not touch."""
     return [tuple(row) for row in conn.execute(
         "SELECT id, email, password_hash, role, cohort, intro, ask_me "
         "FROM users ORDER BY id")]
 
 
 def test_old_accounts_get_first_and_last_names(old_conn):
+    """Old names are split and everything else stays the same."""
     before = kept(old_conn)
     db.init(old_conn)
     db.init(old_conn)  # starting the app again changes nothing
@@ -346,6 +439,7 @@ def test_old_accounts_get_first_and_last_names(old_conn):
 
 
 def test_the_change_is_saved(old_conn, tmp_path):
+    """A second connection can see the new names."""
     db.init(old_conn)
     other = db.connect(str(tmp_path / "old.db"))  # sees only saved changes
     assert users(other)[0]["first_name"] == "Ana"
@@ -353,11 +447,13 @@ def test_the_change_is_saved(old_conn, tmp_path):
 
 
 def test_sign_up_works_after_the_change(old_conn, settings):
+    """New accounts can be created in a changed database."""
     db.init(old_conn)
     assert sign_up(old_conn, settings, email="new@example.com") == 4
 
 
 def test_failed_change_leaves_old_table(old_conn):
+    """If the change fails partway, the old table stays as it was."""
     old_conn.execute("CREATE TRIGGER stop BEFORE UPDATE ON users "
                      "BEGIN SELECT RAISE(ABORT, 'stopped'); END")
     with pytest.raises(sqlite3.IntegrityError, match="stopped"):
