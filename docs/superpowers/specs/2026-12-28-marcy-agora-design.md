@@ -148,6 +148,12 @@ Earlier ideas set aside: a "free now" help finder, a directory, cohort bingo, a 
 
 **Before real fellows use it** (not needed for the January 5 demo): Marcy's permission, secure hosting with backups, email checks, password reset, invite codes that can be changed if they leak, a way to delete your account, a way for staff to remove someone who shouldn't have access, and simple community rules.
 
+Known gaps from the accounts review, to fix before hosting:
+
+- Guesses sent at the same moment can get past the five-try limit.
+- Sign-up blocking is per network address, so people on one campus network can block each other. A hosting proxy could also make everyone look like one address.
+- The session cookie must be sent over HTTPS only (`https_only`).
+
 ### Easy for everyone
 
 Every object and social icon has a text label that screen readers and keyboard users get, text stands out clearly from its background, everything works with a keyboard, and animations respect the device's reduced-motion setting.
