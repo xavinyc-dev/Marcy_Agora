@@ -21,7 +21,7 @@
 - Links start with `http://` or `https://`. A named platform's link must use that platform's site or a subdomain of it. User text is always escaped.
 - Only made-up people in the repo.
 - Bad input shows a clear message and keeps what the person typed.
-- Packages: `fastapi`, `uvicorn`, `jinja2`, `python-multipart`, `itsdangerous`, `python-dotenv`; for tests, `pytest` and `httpx`. Ask before adding any other.
+- Packages: `fastapi`, `uvicorn`, `jinja2`, `python-multipart`, `itsdangerous`, `python-dotenv`, and on Windows `tzdata` for time zones (approved December 31); for tests, `pytest` and `httpx`. Ask before adding any other.
 - Pages in this piece are plain: black, white and gray, with Newsreader headings and Inter text, falling back to system fonts. Social icons and objects come in piece 2, the hallway in piece 3.
 - The Marcy logo is approved for use. This piece doesn't need it.
 - Work on a branch named `early-version`. Do not push.

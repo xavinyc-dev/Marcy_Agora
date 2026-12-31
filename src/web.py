@@ -1,9 +1,9 @@
 """Pieces every page route uses: the database, the logged-in user, templates."""
 
 import sqlite3
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.templating import Jinja2Templates
@@ -12,18 +12,7 @@ from src import csrf, db, offices
 
 HERE = Path(__file__).parent
 LARGEST_ID = 2**63 - 1  # the biggest number SQLite can hold
-
-
-def eastern() -> tzinfo:
-    """New York time. Windows has no time zone list built in, so there it is
-    a fixed 5 hours behind UTC, which can be an hour out in summer."""
-    try:
-        return ZoneInfo("America/New_York")
-    except ZoneInfoNotFoundError:
-        return timezone(timedelta(hours=-5))
-
-
-EASTERN = eastern()
+EASTERN = ZoneInfo("America/New_York")  # Windows gets the list from tzdata
 
 templates = Jinja2Templates(directory=HERE / "templates")  # escapes user text
 templates.env.globals["role_title"] = offices.role_title

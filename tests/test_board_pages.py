@@ -1,6 +1,7 @@
 """The Post Board pages, used the way a browser uses them."""
 
-from datetime import timedelta
+from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -222,10 +223,15 @@ def test_type_and_topic_are_not_chosen_for_you(client, conn, ana):
         '<option value="">Choose one</option>') == 2
 
 
-def test_times_still_work_without_a_time_zone_database(monkeypatch):
-    """Windows has none built in."""
-    def missing(name):
-        raise web.ZoneInfoNotFoundError(name)
+def test_windows_is_given_a_time_zone_list():
+    """Windows has none built in, so the install must bring one."""
+    lines = (Path(__file__).parent.parent / "requirements.txt").read_text(
+        encoding="utf-8").splitlines()
+    assert any(line.startswith("tzdata==") and 'sys_platform == "win32"' in line
+               for line in lines)
 
-    monkeypatch.setattr(web, "ZoneInfo", missing)
-    assert web.eastern().utcoffset(None) == timedelta(hours=-5)
+
+def test_summer_dates_use_new_york_daylight_time():
+    # 04:30 UTC on July 1 is 00:30 in New York, not still June 30.
+    when = datetime(2027, 7, 1, 4, 30, tzinfo=timezone.utc)
+    assert web.day(when.timestamp()) == "Jul 1, 2027"
