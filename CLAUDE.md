@@ -5,7 +5,7 @@ A private social campus where offices are profiles, for Marcy fellows, staff and
 ## Read first
 - Design: `docs/superpowers/specs/2026-12-28-marcy-agora-design.md`
 - Build plan: `docs/superpowers/plans/2026-12-28-early-version.md` (milestones 1-5 are its tasks 1-5)
-- Visual reference: `hallway-v8`, in `../mockup/` outside this repo. The look is locked. Never edit the mockups.
+- Visual reference: `final-marcy-agora-mockup`, in `../mockup/` outside this repo. The look is locked. Never edit the mockups.
 
 ## Milestones
 These rules override any skill that says to keep going without pausing.

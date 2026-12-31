@@ -1,6 +1,6 @@
 # Marcy Agora: design
 
-Status: the smaller scope and the look (mockup `hallway-v8`) were approved by the project owner on December 29, 2026. The owner has minor look changes to go over when the campus is built. Due Tuesday, January 5, 9 AM ET.
+Status: the smaller scope and the look (mockup `final-marcy-agora-mockup`) were approved by the project owner on December 29, 2026. The owner has minor look changes to go over when the campus is built. Due Tuesday, January 5, 9 AM ET.
 
 ## The problem
 
@@ -224,4 +224,4 @@ The submission is the GitHub repo, runnable from the README, with made-up demo a
 
 ## Left to the builder
 
-Exact colors, object set, page wording and table layout, within the rules above and the approved mockup, `hallway-v8`.
+Exact colors, object set, page wording and table layout, within the rules above and the approved mockup, `final-marcy-agora-mockup`.

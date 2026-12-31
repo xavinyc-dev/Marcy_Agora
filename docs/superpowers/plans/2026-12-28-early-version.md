@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** updated December 29 to match the approved look (`hallway-v8`) and smaller scope. Waiting for the owner's review. No app code until it is approved.
+**Status:** updated December 29 to match the approved look (`final-marcy-agora-mockup`) and smaller scope. Waiting for the owner's review. No app code until it is approved.
 
 **Goal:** A fellow can sign up, fill in a simple office, ask for help, get a reply from another cohort, mark the request solved, and see the helper's count go up.
 
