@@ -21,7 +21,7 @@
 - Links start with `http://` or `https://`. A named platform's link must use that platform's site or a subdomain of it. User text is always escaped.
 - Only made-up people in the repo.
 - Bad input shows a clear message and keeps what the person typed.
-- Packages: `fastapi`, `uvicorn`, `jinja2`, `python-multipart`, `itsdangerous`, `python-dotenv`, and on Windows `tzdata` for time zones (approved December 31); for tests, `pytest` and `httpx`. Ask before adding any other.
+- Packages: `fastapi`, `uvicorn`, `jinja2`, `python-multipart`, `itsdangerous`, `python-dotenv`, and on Windows `tzdata` for time zones, and `pillow` for profile pictures (both approved December 31); for tests, `pytest` and `httpx`. Ask before adding any other.
 - Pages in this piece are plain: black, white and gray, with Newsreader headings and Inter text, falling back to system fonts. Social icons and objects come in piece 2, the hallway in piece 3.
 - The Marcy logo is approved for use. This piece doesn't need it.
 - Work on a branch named `early-version`. Do not push.
@@ -193,9 +193,13 @@ For Task 4: `posts.Closed` and the `closed_at` check for editing already exist.
   - `test_removing_the_helpers_reply_keeps_credit`: the count is the same after the asker removes that reply
   - `test_zero_is_hidden`: a new fellow's office does not contain "Helped"
 - [ ] **Step 2:** Run `pytest tests/test_helped.py -v`. Expected: FAIL.
-- [ ] **Step 3:** Implement, with routes `POST /posts/{post_id}/solve`, `POST /posts/{post_id}/close` and `GET /archive`. Office wording: `Helped 5 people, 3 from other cohorts`, using `1 person` for one.
+- [ ] **Step 3:** Implement, with routes `POST /posts/{post_id}/solve`, `POST /posts/{post_id}/close` (with a `GET` "are you sure?" page) and `GET /archive`. Office wording: `Helped 5 people, 3 from other cohorts`, using `1 person` for one.
 - [ ] **Step 4:** Run `pytest -v`. Expected: all PASS.
 - [ ] **Step 5:** Commit: `Add solved requests, archive and helped count`.
+
+### Order to submission (owner, December 31)
+
+Milestone 4; then demo data and a basic README (Task 5); profile pictures; the hallway, using the mockup's drawing code; offices with clickable objects; elevator search and fellow feedback; final testing and submission. Profile pictures are a must. If time runs short, trim the hallway's movement effects first.
 
 ### Task 5: Try it out
 
