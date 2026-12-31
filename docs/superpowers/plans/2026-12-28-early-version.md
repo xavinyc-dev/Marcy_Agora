@@ -39,7 +39,7 @@
 
 1. Pressing "Mark solved" twice, or solving again with another helper: the first choice stands (Task 4).
 2. A request deleted after it was solved: the helper keeps the credit (Task 4).
-3. A title or name containing HTML such as `<script>`: shown as text, never run (Task 3).
+3. A title or other text containing HTML such as `<script>`: shown as text, never run (Task 3). Names refuse it.
 4. Signing up with an email already used, in different capitals: a clear message, no second account (Task 1).
 5. Blank or spaces-only post: a message, with the other fields still filled in (Task 3).
 
@@ -103,7 +103,7 @@
 - `offices.clean_link(url: str, host: str = "") -> str` (blank stays blank; raises `ValueError`)
 - `offices.set_contacts(conn, user_id, values: dict[str, str], main: str = "") -> None` replaces the person's whole list; blanks are not stored. `email` must look like an email address, `discord` is plain text, and the rest go through `clean_link`. Raises `ValueError` and changes nothing if any value is bad or `main` is blank in `values`.
 - `offices.get_office(conn, user_id) -> dict | None` (keys `user`, `contacts`, `items`; never includes the password hash or login email)
-- `offices.update_profile(conn, user_id, *, first_name: str, last_name: str, intro: str, ask_me: str) -> None` (a blank first or last name raises `ValueError`; `ask_me` shows as "Ask me about..." and is hidden when blank)
+- `offices.update_profile(conn, user_id, *, first_name: str, last_name: str, intro: str, ask_me: str) -> None` (a blank first or last name raises `ValueError`, and a changed name must pass `auth.check_name`; `ask_me` shows as "Ask me about..." and is hidden when blank)
 - `offices.add_item(conn, user_id, kind, label, note="", link="") -> int`; `offices.delete_item(conn, user_id, item_id) -> bool`
 - `offices.list_people(conn, viewer_id) -> list[dict]`, other cohorts first, then by last name and first name
 

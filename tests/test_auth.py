@@ -137,6 +137,37 @@ def test_duplicate_email_any_case(conn, settings):
     assert len(users(conn)) == 1
 
 
+@pytest.mark.parametrize("name", [
+    "\u200b",           # invisible
+    "\u3164",           # a "letter" that looks blank
+    "\u202eelpmaxE",    # hidden mark that reverses the text
+    "Ana\nStaff",        # line break
+    "12345",
+    "Ana2",
+    "Ana (Staff)",
+    "\U0001F525",        # emoji
+    "-'.",              # no letter at all
+    "Ana\u3164",         # blank character hidden after a real name
+    "Ana\u034f",         # invisible joiner: looks exactly like "Ana"
+    "Ana\ufe0f",         # invisible variation mark
+    "\U00013441",        # blank hieroglyph
+])
+@pytest.mark.parametrize("field", ["first_name", "last_name"])
+def test_names_that_are_not_names_are_rejected(conn, settings, field, name):
+    """Invisible text, digits, symbols and line breaks can't be used as a name."""
+    with pytest.raises(ValueError, match="name"):
+        sign_up(conn, settings, **{field: name})
+    assert users(conn) == []
+
+
+@pytest.mark.parametrize("name", [
+    "José", "Jose\u0301", "Zoë", "O\u2019Neil", "\u2018t Hoff", "J.", "Nguyễn", "李", "محمد", "प्रिया",
+])
+def test_names_from_other_languages_are_accepted(conn, settings, name):
+    """Accents, curly apostrophes, initials and non-English letters are allowed."""
+    assert sign_up(conn, settings, first_name=name)
+
+
 # ----------------------------------------------------------------------
 # Sign-up: cohorts
 # ----------------------------------------------------------------------
@@ -300,9 +331,11 @@ def test_over_long_login_email_is_not_stored(client, conn):
 
 
 def test_typed_html_is_shown_as_text(client, settings):
-    """HTML typed into a name is displayed, never run."""
+    """HTML typed into a text box is displayed, never run."""
     client.post("/signup",
-                data=signup_form(settings, first_name="<script>x</script>"))
+                data=signup_form(
+                    settings, code=settings.alumni_code,
+                    alumni_cohort="<script>x</script>"))
     home = client.get("/").text
     assert "&lt;script&gt;" in home
     assert "<script>x" not in home
@@ -349,6 +382,15 @@ def test_unknown_page_is_friendly(client):
     response = client.get("/nope")
     assert response.status_code == 404
     assert "Page not found" in response.text
+
+
+def test_refused_name_is_shown_back_as_text(client, settings):
+    """A refused name goes back into the form without becoming HTML."""
+    response = client.post("/signup", data=signup_form(
+        settings, first_name='"><script>x</script>'))
+    assert response.status_code == 400
+    assert "<script>x" not in response.text
+    assert "&lt;script&gt;" in response.text
 
 
 # ----------------------------------------------------------------------

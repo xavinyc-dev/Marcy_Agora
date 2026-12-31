@@ -138,7 +138,7 @@ Earlier ideas set aside: a "free now" help finder, a directory, cohort bingo, a 
 
 - Everything except the login and sign-up pages requires login.
 - Sign-up needs an invite code. Fellows, alumni and staff have different codes, so nobody can simply claim to be staff.
-- Everyone gives a first and a last name, so people can tell who is who.
+- Everyone gives a first and a last name, so people can tell who is who. Names use letters from any language, spaces, hyphens, apostrophes and periods.
 - Fellows choose their cohort at sign-up and can't change it later, so cross-cohort counts stay honest.
 - Repeated wrong passwords or invite codes are slowed down, so they can't be guessed quickly.
 - Passwords are stored hashed, never as plain text. Secrets and codes live in `.env`.
@@ -154,6 +154,20 @@ Known gaps from the accounts review, to fix before hosting:
 - Guesses sent at the same moment can get past the five-try limit.
 - Sign-up blocking is per network address, so people on one campus network can block each other. A hosting proxy could also make everyone look like one address.
 - The session cookie must be sent over HTTPS only (`https_only`).
+
+Edge cases noted for later:
+
+- A forgotten password can't be reset. The owner wants this added.
+- Email addresses aren't checked, so someone with a code could use another person's.
+- Staff can't remove an abusive account, and there are no community rules yet.
+- A leaked invite code is changed in `.env`, followed by a restart. Accounts already made remain.
+- Alumni type their cohort, so different spellings count as different cohorts. Settle before counting cross-cohort help.
+- Two people can have the same name. Cohort tells them apart until there are pictures.
+- There is no filter for offensive words. Skipped for the demo; reconsider with real users.
+- Accounts made before a rule was added aren't rechecked.
+- A few real names are refused: those needing an invisible joiner (some Persian and Sinhala names) or unusual punctuation, such as a middle dot or a special hyphen.
+- Lookalike letters from other alphabets, heavily stacked accents and words like "Staff" in a name are still accepted. Stacked accents could overflow nameplates in the hallway.
+- The name rules don't apply to the alumni cohort, which can still be invisible or misleading.
 
 ### Easy for everyone
 

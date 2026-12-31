@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import os
 import sqlite3
+import unicodedata
 
 from src.config import COHORTS, Settings
 
@@ -15,6 +16,15 @@ MAX_TRIES = 5
 WINDOW = 15 * 60  # seconds
 
 WRONG_CODE = "That invite code isn't right."
+
+# \u2018 and \u2019 are the curly apostrophes phones type.
+NAME_PUNCTUATION = " -'.\u2018\u2019"
+# Unicode counts these as letters or accents, but they show nothing.
+INVISIBLE = {chr(n) for first, last in [
+    (0x034F, 0x034F), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
+    (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFFA0, 0xFFA0), (0x13441, 0x13442),
+    (0xE0100, 0xE01EF),
+] for n in range(first, last + 1)}
 
 
 class WrongCode(ValueError):
@@ -53,6 +63,19 @@ def role_for(settings: Settings, code: str) -> str:
     raise WrongCode(WRONG_CODE)
 
 
+def check_name(label: str, name: str) -> None:
+    """A name is letters from any language, plus a little punctuation."""
+    # Unicode sorts characters into groups: L is a letter, M is an accent mark.
+    kinds = [unicodedata.category(c)[0] for c in name]
+    allowed = all(
+        c in NAME_PUNCTUATION or (kind in "LM" and c not in INVISIBLE)
+        for c, kind in zip(name, kinds))
+    if not allowed or "L" not in kinds:
+        raise ValueError(
+            f"Your {label} can use letters, spaces, hyphens, apostrophes "
+            "and periods, and needs at least one letter.")
+
+
 def sign_up(conn: sqlite3.Connection, settings: Settings, *, first_name: str,
             last_name: str, email: str, password: str, code: str,
             cohort: str) -> int:
@@ -65,6 +88,8 @@ def sign_up(conn: sqlite3.Connection, settings: Settings, *, first_name: str,
         raise ValueError("Please enter your first name.")
     if not last_name:
         raise ValueError("Please enter your last name.")
+    check_name("first name", first_name)
+    check_name("last name", last_name)
     local, _, domain = email.partition("@")
     if not local or "." not in domain or " " in email:
         raise ValueError("Please enter a valid email address.")
