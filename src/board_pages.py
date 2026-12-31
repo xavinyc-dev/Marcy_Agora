@@ -12,8 +12,8 @@ from src.web import (LARGEST_ID, current_user, form_text, get_conn, not_found,
                      page)
 
 # After a save, the next page shows one of these (never text from the address).
-SAVED = {"deleted": "Post deleted.", "reply_deleted": "Reply deleted.",
-         "reply_removed": "Reply removed.", "edited": "Changes saved."}
+SAVED = {"deleted": "Post deleted.", "reply_removed": "Reply removed.",
+         "edited": "Changes saved."}
 FIELDS = ("type", "title", "body", "topic", "link")
 
 
@@ -184,11 +184,7 @@ def add_board_routes(app: FastAPI) -> None:
     def remove_reply(reply_id: int = Path(ge=1, le=LARGEST_ID),
                      user: sqlite3.Row = Depends(current_user),
                      conn: sqlite3.Connection = Depends(get_conn)):
-        # Read first, to word the message; the delete checks permission again.
-        found = posts.get_removable_reply(conn, reply_id, user["id"])
-        removed = found is not None and found["author_id"] != user["id"]
         post_id = posts.delete_reply(conn, reply_id, user["id"])
         if post_id is None:
             raise not_found()
-        done = "reply_removed" if removed else "reply_deleted"
-        return redirect(f"/posts/{post_id}?saved={done}")
+        return redirect(f"/posts/{post_id}?saved=reply_removed")

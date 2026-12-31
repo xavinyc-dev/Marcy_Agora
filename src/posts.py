@@ -142,9 +142,11 @@ _MAY_REMOVE = ("(author_id = :user OR EXISTS "
 _MAY_REMOVE_REPLY = (
     f"({_MAY_REMOVE} OR EXISTS (SELECT 1 FROM posts WHERE posts.id = "
     "replies.post_id AND posts.author_id = :user))")
-# Who removed it and when. COALESCE keeps the first answer if pressed twice.
-_REMOVE = ("SET deleted = 1, deleted_by = COALESCE(deleted_by, :user), "
-           "deleted_at = COALESCE(deleted_at, :now)")
+# Who removed it and when, written only the first time. The CASE sees the row
+# as it was before this update, so pressing twice changes nothing.
+_REMOVE = ("SET deleted = 1, "
+           "deleted_by = CASE WHEN deleted = 1 THEN deleted_by ELSE :user END, "
+           "deleted_at = CASE WHEN deleted = 1 THEN deleted_at ELSE :now END")
 
 
 # Removing something already removed counts as done, so that pressing Delete

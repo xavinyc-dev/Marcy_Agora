@@ -38,5 +38,5 @@ def test_no_old_names_are_left(client, someone):
     pages = "".join(client.get(path).text for path in (
         "/", "/office/1", "/office/edit", "/people", "/board", "/board/new"))
     for old in ("My office", ">People<", ">Board<", "Meet people",
-                "to the board", "Edit my office"):
+                "to the board", "Edit my office", "View my office"):
         assert old not in pages

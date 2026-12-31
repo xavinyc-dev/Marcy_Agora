@@ -299,3 +299,11 @@ def test_a_deleted_post_cannot_be_edited(conn, ana):
     posts.delete_post(conn, post, ana)
     with pytest.raises(posts.Gone):
         edit(conn, post, ana, title="Back")
+
+
+def test_something_removed_before_records_began_stays_unknown(conn, ana, staff):
+    post = new_post(conn, ana)
+    with conn:
+        conn.execute("UPDATE posts SET deleted = 1")
+    assert posts.delete_post(conn, post, staff, now=99)
+    assert tuple(removal_record(conn, "posts")) == (1, None, None)

@@ -190,6 +190,7 @@ For Task 4: `posts.Closed` and the `closed_at` check for editing already exist.
   - `test_closed_request_rejects_replies`: `add_reply` raises `ValueError` after solving and after closing
   - `test_closed_requests_move_to_archive`: gone from `list_posts`, present with `archived=True`, and found by a word in its title or body
   - `test_deleted_request_keeps_credit`: count is the same after the asker deletes the request
+  - `test_removing_the_helpers_reply_keeps_credit`: the count is the same after the asker removes that reply
   - `test_zero_is_hidden`: a new fellow's office does not contain "Helped"
 - [ ] **Step 2:** Run `pytest tests/test_helped.py -v`. Expected: FAIL.
 - [ ] **Step 3:** Implement, with routes `POST /posts/{post_id}/solve`, `POST /posts/{post_id}/close` and `GET /archive`. Office wording: `Helped 5 people, 3 from other cohorts`, using `1 person` for one.

@@ -103,6 +103,7 @@ nav a, main p > a, h3 > a { display: inline-flex; align-items: center; gap: 0.25
 /* The filters stay folded away so the posts come first. */
 .filters { border: 1px solid #ccc; border-radius: 4px; }
 .filters summary { display: flex; align-items: center; min-height: 44px; padding: 0 0.75rem; font-weight: 600; cursor: pointer; }
+.filters summary::-webkit-details-marker { display: none; } /* Safari */
 .filters summary::before { content: "▸"; margin-right: 0.5rem; }
 .filters[open] summary::before { content: "▾"; }
 .filters form { padding: 0 0.75rem 0.75rem; }

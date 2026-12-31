@@ -676,9 +676,14 @@ def test_board_tables_from_before_gain_the_new_columns(tmp_path):
                  "VALUES ('a@example.com', 'x', 'Ana', 'Test', 'staff')")
     conn.execute("INSERT INTO posts (author_id, type, title, body, topic, created_at) "
                  "VALUES (1, 'Social', 'Kept', 'Body', 'Other', 1)")
+    conn.execute("INSERT INTO replies (post_id, author_id, body, created_at) "
+                 "VALUES (1, 1, 'Kept reply', 2)")
     conn.commit()
     db.init(conn)
     db.init(conn)  # starting again changes nothing
     row = conn.execute("SELECT * FROM posts").fetchone()
     assert (row["title"], row["deleted_by"], row["deleted_at"]) == ("Kept", None, None)
+    reply = conn.execute("SELECT * FROM replies").fetchone()
+    assert (reply["body"], reply["deleted_by"], reply["deleted_at"]) == (
+        "Kept reply", None, None)
     conn.close()

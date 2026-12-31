@@ -68,7 +68,7 @@ def test_post_reply_and_delete_journey(client, conn, ana, ben):
     assert client.get("/replies/1/delete").status_code == 200
     assert len(posts.get_post(conn, 1)["replies"]) == 1  # asking is not deleting
     gone = client.post("/replies/1/delete")
-    assert gone.headers["location"] == "/posts/1?saved=reply_deleted"
+    assert gone.headers["location"] == "/posts/1?saved=reply_removed"
     assert "Draw the tables" not in client.get("/posts/1").text
 
     log_in(client)
@@ -208,7 +208,7 @@ def test_pressing_delete_twice_still_says_deleted(client, conn, ana, ben):
     posts.add_reply(conn, post, ana, "x")
     log_in(client)
     for path, address in (
-            ("/replies/1/delete", "/posts/1?saved=reply_deleted"),
+            ("/replies/1/delete", "/posts/1?saved=reply_removed"),
             ("/posts/1/delete", "/board?saved=deleted")):
         assert client.post(path).headers["location"] == address
         assert client.post(path).headers["location"] == address
@@ -269,6 +269,8 @@ def test_post_owner_removes_a_reply_after_confirming(client, conn, ana, ben):
     assert len(posts.get_post(conn, post)["replies"]) == 1
     done = client.post("/replies/1/delete")
     assert done.headers["location"] == "/posts/1?saved=reply_removed"
+    again = client.post("/replies/1/delete")  # a double click says the same
+    assert again.headers["location"] == done.headers["location"]
     after = client.get(done.headers["location"]).text
     assert "Reply removed." in after and "Rude words" not in after
 
@@ -346,3 +348,12 @@ def test_edit_that_arrives_too_late_keeps_the_text(client, conn, ana, change,
     assert response.status_code == status
     assert message in response.text and "Now with detail." in response.text
     assert conn.execute("SELECT title FROM posts").fetchone()[0] == "Lunch"
+
+
+def test_a_closed_request_offers_no_way_to_edit(client, conn, ana):
+    new_post(conn, ana, type="Ask for help")
+    with conn:
+        conn.execute("UPDATE posts SET closed_at = 1500")
+    log_in(client)
+    assert "/posts/1/edit" not in client.get("/posts/1").text
+    assert client.get("/posts/1/edit").status_code == 404
