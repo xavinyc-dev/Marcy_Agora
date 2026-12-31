@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_post.html" import byline, status %}
+{% block title %}Archive{% endblock %}
+{% block content %}
+<p><a href="/board">Back to the Post Board</a></p>
+<h1>Archive</h1>
+<p>Help requests that have been solved or closed.</p>
+<form method="get" action="/archive" role="search">
+  <label for="q">Search the archive</label>
+  <input id="q" name="q" type="search" value="{{ q }}" autocomplete="off">
+  <button>Search</button>
+</form>
+{% if q %}<p class="showing">Showing results for “{{ q }}” <a href="/archive">Show everything</a></p>{% endif %}
+<section class="board">
+  <h2>{% if q %}Matching requests{% else %}Closed requests{% endif %}</h2>
+  {% if posts %}
+  <ul class="entries">
+    {% for post in posts %}
+    <li>
+      <p class="kind">{{ post.topic }}{{ status(post) }}</p>
+      <h3><a href="/posts/{{ post.id }}">{{ post.title }}</a></h3>
+      <p class="preview">{{ post.body|truncate(160) }}</p>
+      {{ byline(post) }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif q %}
+  <p>No closed requests match that search.</p>
+  {% else %}
+  <p>Nothing here yet. Solved and closed requests will appear here.</p>
+  {% endif %}
+</section>
+{% endblock %}

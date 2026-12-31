@@ -1,15 +1,20 @@
 {% extends "base.html" %}
 {% from "_fields.html" import summary, field %}
-{% from "_post.html" import byline %}
+{% from "_post.html" import byline, status %}
 {% block title %}{% if errors %}Error: {% endif %}{{ post.title }}{% endblock %}
 {% block content %}
 <p><a href="/board">Back to the Post Board</a></p>
 {{ summary(errors) }}
 {% if saved %}<p class="saved" role="status">{{ saved }}</p>{% endif %}
 <h1>{{ post.title }}</h1>
-<p class="kind">{{ post.type }} · {{ post.topic }}</p>
+<p class="kind">{{ post.type }} · {{ post.topic }}{{ status(post) }}</p>
 {{ byline(post) }}
 <p class="written">{{ post.body }}</p>
+{% if post.helper %}
+<p class="ask"><strong>Solved with help from</strong> <a href="/office/{{ post.helper.id }}">{{ post.helper.first_name }} {{ post.helper.last_name }}</a></p>
+{% elif post.closed_at %}
+<p class="ask"><strong>Closed without a helper.</strong></p>
+{% endif %}
 {% if post.link %}
 <p><a href="{{ post.link }}" target="_blank" rel="noopener noreferrer">Visit link <span class="site">({{ post.site }})</span><span class="hidden-text"> (opens in a new tab)</span></a></p>
 {% endif %}
@@ -38,10 +43,37 @@
   <p>No replies yet.</p>
   {% endif %}
 
+  {% if post.closed_at %}
+  <p>This request is closed, so it takes no new replies.</p>
+  {% else %}
   <form method="post" action="/posts/{{ post.id }}/replies">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {{ field("body", "Your reply", typed, errors, "Up to " ~ limits.MAX_REPLY ~ " characters.", rows=4) }}
     <button>Send reply</button>
   </form>
+  {% endif %}
 </section>
+
+{% if post.type == "Ask for help" and post.author_id == user.id and not post.closed_at %}
+<section>
+  <h2>Finish this request</h2>
+  <p>Finishing moves it to the archive and stops new replies. It can't be undone.</p>
+  {% if helpers %}
+  <form method="post" action="/posts/{{ post.id }}/solve">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="helper_id">Who helped?</label>
+    <select id="helper_id" name="helper_id" required
+      {% if errors.helper_id %}aria-invalid="true" aria-describedby="helper_id-error"{% endif %}>
+      <option value="">Choose a person</option>
+      {% for id, person in helpers.items() %}<option value="{{ id }}">{{ person.first_name }} {{ person.last_name }}{% if person.cohort %} · {{ person.cohort }}{% endif %}</option>{% endfor %}
+    </select>
+    {% if errors.helper_id %}<p class="field-error" id="helper_id-error">{{ errors.helper_id }}</p>{% endif %}
+    <button>Mark solved</button>
+  </form>
+  {% else %}
+  <p>{% if errors.helper_id %}<span id="helper_id" class="field-error">{{ errors.helper_id }}</span>{% else %}When someone else replies, you can mark them as your helper.{% endif %}</p>
+  {% endif %}
+  <p><a href="/posts/{{ post.id }}/close">Close without a helper</a></p>
+</section>
+{% endif %}
 {% endblock %}

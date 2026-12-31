@@ -1,4 +1,4 @@
-"""The Post Board: posts, replies and removing them.
+"""The Post Board: posts, replies, removing them and solving help requests.
 
 Deleting hides a row instead of erasing it, so that later a person who helped
 keeps the credit even if the request is removed.
@@ -22,7 +22,7 @@ class Gone(Exception):
     """The post doesn't exist, or has been deleted."""
 
 
-class Closed(Exception):
+class Closed(ValueError):
     """A solved or closed request stays as it was."""
 
 
@@ -113,9 +113,13 @@ def add_reply(conn: sqlite3.Connection, post_id: int, author_id: int,
     now = time.time() if now is None else now
     with one_step(conn):
         # Checked inside the same step, so it can't be deleted in between.
-        if not conn.execute("SELECT 1 FROM posts WHERE id = ? AND deleted = 0",
-                            (post_id,)).fetchone():
+        post = conn.execute(
+            "SELECT closed_at FROM posts WHERE id = ? AND deleted = 0",
+            (post_id,)).fetchone()
+        if post is None:
             raise Gone()
+        if post["closed_at"] is not None:
+            raise Closed()
         if not body:
             raise Invalid({"body": "Please write your reply."})
         if problem := too_long("reply", body, MAX_REPLY):
@@ -130,6 +134,63 @@ def add_reply(conn: sqlite3.Connection, post_id: int, author_id: int,
             "INSERT INTO replies (post_id, author_id, body, created_at) "
             "VALUES (?, ?, ?, ?)",
             (post_id, author_id, body, now)).lastrowid
+
+
+# --- Solving and closing ---
+
+def _open_request(conn: sqlite3.Connection, post_id: int, asker_id: int) -> None:
+    """Stop unless this is the asker's own help request and it is still open."""
+    post = conn.execute("SELECT author_id, type, closed_at FROM posts "
+                        "WHERE id = ? AND deleted = 0", (post_id,)).fetchone()
+    if post is None:
+        raise Gone()
+    if post["author_id"] != asker_id:
+        raise ValueError("Only the person who asked can do this.")
+    if post["type"] != "Ask for help":
+        raise ValueError("Only a help request can be solved or closed.")
+    if post["closed_at"] is not None:
+        raise Closed()
+
+
+def mark_solved(conn: sqlite3.Connection, post_id: int, asker_id: int,
+                helper_id: int, now: float | None = None) -> None:
+    """Close a request and credit the person who helped. This is final."""
+    with one_step(conn):  # so two clicks can't choose two helpers
+        _open_request(conn, post_id, asker_id)
+        if helper_id == asker_id:
+            raise ValueError("You can't choose yourself as the helper.")
+        if not conn.execute(
+                "SELECT 1 FROM replies WHERE post_id = ? AND author_id = ? "
+                "AND deleted = 0", (post_id, helper_id)).fetchone():
+            raise ValueError("Choose someone who has replied to this request.")
+        conn.execute(
+            "UPDATE posts SET closed_at = ?, helper_id = ? WHERE id = ?",
+            (time.time() if now is None else now, helper_id, post_id))
+
+
+def close_request(conn: sqlite3.Connection, post_id: int, asker_id: int,
+                  now: float | None = None) -> None:
+    """Close a request without crediting anyone. This is final."""
+    with one_step(conn):
+        _open_request(conn, post_id, asker_id)
+        conn.execute("UPDATE posts SET closed_at = ? WHERE id = ?",
+                     (time.time() if now is None else now, post_id))
+
+
+def helped_count(conn: sqlite3.Connection, user_id: int) -> dict[str, int]:
+    """How many different people this person has helped. Requests removed
+    later still count, so the credit can't be taken away."""
+    helper = conn.execute("SELECT cohort FROM users WHERE id = ?",
+                          (user_id,)).fetchone()
+    mine = cohort_key(helper["cohort"] if helper else None)
+    askers = conn.execute(
+        "SELECT DISTINCT users.id, users.cohort FROM posts "
+        "JOIN users ON users.id = posts.author_id WHERE posts.helper_id = ?",
+        (user_id,)).fetchall()
+    # "Other cohort" needs a cohort on both sides: staff have none.
+    others = [a for a in askers if mine and cohort_key(a["cohort"])
+              and cohort_key(a["cohort"]) != mine]
+    return {"total": len(askers), "other_cohorts": len(others)}
 
 
 # --- Removing ---
@@ -190,9 +251,14 @@ def get_removable_reply(conn: sqlite3.Connection, reply_id: int,
 def list_posts(conn: sqlite3.Connection, viewer_id: int, *, type: str = "",
                topic: str = "", other_cohorts: bool = False,
                author_id: int | None = None,
-               limit: int | None = None) -> list[dict]:
-    """Visible posts, newest first. Blank filters are ignored."""
+               limit: int | None = None, archived: bool | None = False,
+               search: str = "") -> list[dict]:
+    """Visible posts, newest first. Blank filters are ignored. archived:
+    False is the board, True the archive (last closed first), None both."""
     where, values = ["posts.deleted = 0"], []
+    if archived is not None:
+        where.append(f"posts.closed_at IS {'NOT ' if archived else ''}NULL")
+    order = "posts.closed_at" if archived else "posts.created_at"
     for column, value in (("posts.type", type), ("posts.topic", topic),
                           ("posts.author_id", author_id)):
         if value:
@@ -202,7 +268,7 @@ def list_posts(conn: sqlite3.Connection, viewer_id: int, *, type: str = "",
         f"SELECT posts.*, {_AUTHOR}, (SELECT COUNT(*) FROM replies "
         "WHERE post_id = posts.id AND deleted = 0) AS reply_count "
         "FROM posts JOIN users ON users.id = posts.author_id "
-        f"WHERE {' AND '.join(where)} ORDER BY created_at DESC, posts.id DESC",
+        f"WHERE {' AND '.join(where)} ORDER BY {order} DESC, posts.id DESC",
         values).fetchall()
     found = [dict(row) for row in rows]
     if other_cohorts:
@@ -212,6 +278,10 @@ def list_posts(conn: sqlite3.Connection, viewer_id: int, *, type: str = "",
         # Both need a cohort: staff have none.
         found = [p for p in found if mine and cohort_key(p["cohort"])
                  and cohort_key(p["cohort"]) != mine]
+    words = search.casefold().split()
+    if words:  # every word must be somewhere in the title or the text
+        found = [p for p in found if all(
+            word in f"{p['title']} {p['body']}".casefold() for word in words)]
     return found[:limit]
 
 
@@ -230,4 +300,9 @@ def get_post(conn: sqlite3.Connection, post_id: int) -> dict | None:
         (post_id,)).fetchall()
     post = dict(row, replies=[dict(reply) for reply in replies])
     post["site"] = link_site(post["link"]) if post["link"] else ""
+    post["helper"] = None
+    if post["helper_id"]:
+        post["helper"] = dict(conn.execute(
+            f"SELECT users.id, {_AUTHOR} FROM users WHERE id = ?",
+            (post["helper_id"],)).fetchone())
     return post

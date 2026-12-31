@@ -308,9 +308,11 @@ def add_office_routes(app: FastAPI) -> None:
         office = offices.get_office(conn, user_id)
         if office is None:
             raise not_found()
-        recent = posts.list_posts(conn, user["id"], author_id=user_id, limit=5)
+        recent = posts.list_posts(conn, user["id"], author_id=user_id, limit=5,
+                                  archived=None)
         return page(request, "office.html", user=user, office=office,
-                    recent=recent)
+                    recent=recent,
+                    helped=posts.helped_count(conn, user_id))
 
 
 def create_default_app() -> FastAPI:

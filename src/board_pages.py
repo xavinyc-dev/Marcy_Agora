@@ -13,7 +13,8 @@ from src.web import (LARGEST_ID, current_user, form_text, get_conn, not_found,
 
 # After a save, the next page shows one of these (never text from the address).
 SAVED = {"deleted": "Post deleted.", "reply_removed": "Reply removed.",
-         "edited": "Changes saved."}
+         "edited": "Changes saved.",
+         "solved": "Marked as solved.", "closed": "This request is closed."}
 FIELDS = ("type", "title", "body", "topic", "link")
 
 
@@ -32,7 +33,11 @@ def add_board_routes(app: FastAPI) -> None:
         post = posts.get_post(conn, post_id)
         if post is None:
             raise not_found()
+        # Who the asker may credit: everyone else with a reply showing.
+        helpers = {reply["author_id"]: reply for reply in post["replies"]
+                   if reply["author_id"] != post["author_id"]}
         return page(request, "post.html", status, user=user, post=post,
+                    helpers=helpers,
                     typed=typed, errors=errors or {}, saved=saved, limits=posts)
 
     def too_late(request, user, status, heading, reason, kept):
@@ -48,6 +53,13 @@ def add_board_routes(app: FastAPI) -> None:
         post = posts.get_post(conn, post_id)
         if (post is None or post["author_id"] != user["id"]
                 or post["closed_at"] is not None):
+            raise not_found()
+        return post
+
+    def own_request(conn, user, post_id):
+        post = posts.get_post(conn, post_id)
+        if (post is None or post["author_id"] != user["id"]
+                or post["type"] != "Ask for help"):
             raise not_found()
         return post
 
@@ -114,7 +126,63 @@ def add_board_routes(app: FastAPI) -> None:
             return too_late(request, user, 404, "Your reply wasn't sent",
                             "The post was deleted while you were writing.",
                             [("Your reply", body)])
+        except posts.Closed:
+            return too_late(request, user, 409, "Your reply wasn't sent",
+                            "This request was closed while you were writing.",
+                            [("Your reply", body)])
         return redirect(f"/posts/{post_id}#reply-{reply_id}")
+
+    @app.post("/posts/{post_id}/solve")
+    def solve(request: Request, post_id: int = Path(ge=1, le=LARGEST_ID),
+              typed: dict = Depends(form_text),
+              user: sqlite3.Row = Depends(current_user),
+              conn: sqlite3.Connection = Depends(get_conn)):
+        post = own_request(conn, user, post_id)
+        chosen = typed.get("helper_id", "")
+        # Only a name on the list is turned into a number.
+        helper_id = next((r["author_id"] for r in post["replies"]
+                          if str(r["author_id"]) == chosen), 0)
+        try:
+            posts.mark_solved(conn, post_id, user["id"], helper_id)
+        except posts.Closed:  # a second click, or closed in another tab
+            return redirect(f"/posts/{post_id}?saved=closed")
+        except posts.Gone:
+            raise not_found()
+        except ValueError as error:
+            return post_page(request, conn, user, post_id, 400,
+                             errors={"helper_id": str(error)})
+        return redirect(f"/posts/{post_id}?saved=solved")
+
+    @app.get("/posts/{post_id}/close")
+    def confirm_close(request: Request,
+                      post_id: int = Path(ge=1, le=LARGEST_ID),
+                      user: sqlite3.Row = Depends(current_user),
+                      conn: sqlite3.Connection = Depends(get_conn)):
+        post = own_request(conn, user, post_id)
+        if post["closed_at"] is not None:
+            return redirect(f"/posts/{post_id}?saved=closed")
+        return page(request, "close.html", user=user, post=post)
+
+    @app.post("/posts/{post_id}/close")
+    def close(post_id: int = Path(ge=1, le=LARGEST_ID),
+              user: sqlite3.Row = Depends(current_user),
+              conn: sqlite3.Connection = Depends(get_conn)):
+        own_request(conn, user, post_id)
+        try:
+            posts.close_request(conn, post_id, user["id"])
+        except posts.Closed:
+            pass
+        except posts.Gone:
+            raise not_found()
+        return redirect(f"/posts/{post_id}?saved=closed")
+
+    @app.get("/archive")
+    def archive(request: Request, q: str = "",
+                user: sqlite3.Row = Depends(current_user),
+                conn: sqlite3.Connection = Depends(get_conn)):
+        q = q.strip()[:posts.MAX_TITLE]
+        found = posts.list_posts(conn, user["id"], archived=True, search=q)
+        return page(request, "archive.html", user=user, posts=found, q=q)
 
     @app.get("/posts/{post_id}/edit")
     def edit_form(request: Request,

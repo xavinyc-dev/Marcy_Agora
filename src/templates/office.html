@@ -5,6 +5,7 @@
 {% block content %}
 <h1>{{ person.first_name }} {{ person.last_name }}</h1>
 <p class="kind">{{ role_title(person.role, person.cohort) }}{% if person.cohort %} · {{ person.cohort }}{% endif %}</p>
+{% if helped.total %}<p class="ask"><strong>Helped {{ helped.total }} {{ "person" if helped.total == 1 else "people" }}, {{ helped.other_cohorts }} from other cohorts</strong></p>{% endif %}
 {% if mine %}<p><a href="/office/edit">Edit My Office</a></p>{% endif %}
 
 {% if person.ask_me or person.intro %}
@@ -60,7 +61,7 @@
     {% for post in recent %}
     <li>
       <h3><a href="/posts/{{ post.id }}">{{ post.title }}</a></h3>
-      <p class="kind">{{ post.type }} · {{ post.topic }} · {{ post.created_at|day }}</p>
+      <p class="kind">{{ post.type }} · {{ post.topic }} · {{ post.created_at|day }}{% if post.helper_id %} · Solved{% elif post.closed_at %} · Closed{% endif %}</p>
     </li>
     {% endfor %}
   </ul>

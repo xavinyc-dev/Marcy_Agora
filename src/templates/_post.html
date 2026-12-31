@@ -1,3 +1,6 @@
+{# Whether a help request is finished. #}
+{% macro status(post) %}{% if post.helper_id %} · Solved{% elif post.closed_at %} · Closed{% endif %}{% endmacro %}
+
 {# Who wrote a post or reply, and when. #}
 {% macro byline(item) %}
 <p class="kind">

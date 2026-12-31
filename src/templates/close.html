@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Close request{% endblock %}
+{% block content %}
+<h1>Close this request?</h1>
+<p class="written quote">{{ post.title }}</p>
+<p>It moves to the archive, takes no new replies and nobody is credited. This can't be undone.</p>
+<form method="post" action="/posts/{{ post.id }}/close">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button>Close request</button>
+</form>
+<p><a href="/posts/{{ post.id }}">Keep it open</a></p>
+{% endblock %}
