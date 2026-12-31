@@ -74,7 +74,7 @@ A black-and-white marble hallway that fills the whole screen, with chrome trim a
 
 - Profile picture, ideally a headshot, so people can match a face to a name. It appears wherever a person does: their office, search results, posts and replies. Optional; without one, the person's initials are shown.
 - Name, role (fellow, alumni or staff), cohort for fellows and alumni, and a short intro. A fellow's role reads "SWE Fellow" or "DA Fellow", from their cohort (owner, December 31).
-- **Helped count:** "Helped 5 people, 3 from other cohorts." It counts different people, so helping the same person twice counts once. It comes from solved help requests and can't be edited by hand. At zero, it is hidden.
+- **Helped count:** "Helped 5 people, 3 from other cohorts." It counts different people, so helping the same person twice counts once. It comes from solved help requests and can't be edited by hand. At zero, it is hidden. Staff have no cohort, so their office leaves out the "from other cohorts" part (owner, December 31).
 - **"Ask me about..."**: one line that gives visitors an easy opener.
 - **Contacts** beside the name: email, LinkedIn, GitHub and Slack, plus up to 6 more the person names, such as Discord, Instagram, Steam or a portfolio, each a username or a link (changed by the owner, December 31). Known social icons are drawn for names that match; others get a plain link icon. All are optional and only filled ones appear. The one they check most is marked. They don't count toward the 8 objects. The form says that everyone logged in can see them.
 - One theme, black and white like the campus.

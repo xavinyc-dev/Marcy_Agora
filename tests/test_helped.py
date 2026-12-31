@@ -304,3 +304,10 @@ def test_the_asker_is_told_to_reply_before_finishing(client, conn, ana, dee):
     request_with_reply(conn, ana, dee)
     log_in(client)
     assert "Send any last reply first" in client.get("/posts/1").text
+
+
+def test_staff_offices_leave_out_other_cohorts(client, conn, ana, staff):
+    solve(conn, ana, staff)
+    log_in(client)
+    page = client.get(f"/office/{staff}").text
+    assert "Helped 1 person</strong>" in page and "other cohorts" not in page
