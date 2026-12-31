@@ -100,6 +100,18 @@ Every object means something. Decorating the office is how someone fills in thei
 - Titles hold 100 characters, posts 2,000 and replies 1,000. Longer text is refused and kept in the box, never cut.
 - Sending the same post or reply twice within a minute saves it once.
 
+## Connections (owner, December 31)
+
+| Metric | Meaning | Status |
+|---|---|---|
+| **Helped** | Different people whose help requests you solved. Unchanged. | Built |
+| **Connected with** | Different people you have talked with on a thread | Planned, only if time allows after the core experience and design |
+| **Collaborated with** | People you did something with, possibly confirmed by both | Future |
+
+Connected with: a connection is a reply by one person on another's post, and counts for both. All post types and topics. Each person counts once across every thread. Own replies and removed replies don't count. The cross-cohort part counts only when both cohorts are known. Hidden at zero.
+
+Offices show no post totals, reply totals or leaderboards.
+
 ## Names
 
 The header reads **Campus**, **My Office**, **Community Directory** and **Post Board**, and pages use the same names (owner, December 31). The mockup calls its elevator search "Directory"; settle that name in the campus phase.
