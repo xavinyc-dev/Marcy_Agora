@@ -41,7 +41,7 @@ def make_user(conn, settings):
             first_name=first,
             last_name=last or "Example",
             email=f"{name.lower().replace(' ', '.')}@example.com",
-            password="password123",
+            password="Sunflower-42!",
             code=getattr(settings, f"{role}_code"),
             cohort=cohort,
         )

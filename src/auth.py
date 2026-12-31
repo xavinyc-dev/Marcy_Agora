@@ -3,12 +3,14 @@
 import hashlib
 import hmac
 import os
+import re
 import sqlite3
 import unicodedata
 
 from src.config import COHORTS, Settings
 
 MIN_PASSWORD = 8
+MAX_PASSWORD = 128
 MAX_NAME = 40  # each of first and last name
 MAX_EMAIL = 254  # the longest real email address
 MAX_COHORT = 40
@@ -26,6 +28,16 @@ INVISIBLE = {chr(n) for first, last in [
     (0xE0100, 0xE01EF),
 ] for n in range(first, last + 1)}
 
+# Words that guessers try first, usually with a number and symbol added.
+COMMON_WORDS = {
+    "aa", "abc", "abcd", "admin", "agora", "asdf", "autumn", "baseball",
+    "changeme", "dragon", "football", "hello", "iloveyou", "letmein", "marcy",
+    "marcyagora", "marcylab", "marcylabschool", "monkey", "pass", "password",
+    "princess", "qwer", "qwerty", "spring", "summer", "sunshine", "test",
+    "welcome", "winter",
+} | {cohort.lower() for cohort in COHORTS}
+# P@ssw0rd is still "password". A 1 can stand for an i or an l, so try both.
+LOOKS_LIKE = [str.maketrans("@$0135", "asoies"), str.maketrans("@$0135", "asoles")]
 
 class WrongCode(ValueError):
     """A bad invite code. Separate so only these count as guesses."""
@@ -76,6 +88,66 @@ def check_name(label: str, name: str) -> None:
             "and periods, and needs at least one letter.")
 
 
+def _simplify(text: str) -> str:
+    """Lowercase with accents removed, so "José" and "jose" compare equal."""
+    parts = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in parts if unicodedata.category(c) != "Mn")
+
+
+def _is_common(versions: list[str]) -> bool:
+    """A listed word, with no more than three other letters around it."""
+    for version in versions:
+        letters = re.sub(r"[^a-z]", "", version)
+        for word in COMMON_WORDS:
+            if letters == word or (
+                    len(word) >= 4 and word in letters
+                    and len(letters) - len(word) <= 3):
+                return True
+    return False
+
+
+def check_password_strength(password: str, *, first_name: str,
+                            last_name: str, email: str) -> None:
+    """Raise a ValueError saying what is wrong with a new password."""
+    if len(password) < MIN_PASSWORD:
+        raise ValueError(f"Use at least {MIN_PASSWORD} characters for your password.")
+    if len(password) > MAX_PASSWORD:
+        raise ValueError(f"Your password must be {MAX_PASSWORD} characters or fewer.")
+
+    # Unicode groups starting with P are punctuation and S are symbols.
+    missing = [what for what, found in [
+        ("a capital letter", any(c.isupper() for c in password)),
+        ("a number", any(c.isdecimal() for c in password)),
+        ("a symbol", any(unicodedata.category(c)[0] in "PS" for c in password)),
+    ] if not found]
+    if missing:
+        listed = " and ".join(filter(None, [", ".join(missing[:-1]), missing[-1]]))
+        raise ValueError(f"Add {listed} to your password.")
+
+    plain = _simplify(password)
+    # Also without the ending, so digits added at the end aren't swapped too.
+    trimmed = re.sub(r"[^a-z]+$", "", plain)
+    versions = [plain] + [text.translate(table)
+                          for text in (plain, trimmed) for table in LOOKS_LIKE]
+    if _is_common(versions):
+        raise ValueError("That password is too common. Choose another.")
+
+    local = email.split("@")[0]
+    names = re.split(f"[{re.escape(NAME_PUNCTUATION)}]+", f"{first_name} {last_name}")
+    personal = [email, local, "".join(names)] + names + re.split(r"[._+-]+", local)
+    for word in personal:
+        # Very short words would turn up in passwords by chance.
+        simple = _simplify(word)
+        if len(simple) >= 3 and any(simple in version for version in versions):
+            raise ValueError(f'Your password can\'t contain "{word}", '
+                             "which is in your name or email.")
+
+
+def _check_length(label: str, value: str, limit: int) -> None:
+    if len(value) > limit:
+        raise ValueError(f"Your {label} must be {limit} characters or fewer.")
+
+
 def sign_up(conn: sqlite3.Connection, settings: Settings, *, first_name: str,
             last_name: str, email: str, password: str, code: str,
             cohort: str) -> int:
@@ -88,25 +160,24 @@ def sign_up(conn: sqlite3.Connection, settings: Settings, *, first_name: str,
         raise ValueError("Please enter your first name.")
     if not last_name:
         raise ValueError("Please enter your last name.")
+    for label, value, limit in (("first name", first_name, MAX_NAME),
+                                ("last name", last_name, MAX_NAME),
+                                ("email", email, MAX_EMAIL)):
+        _check_length(label, value, limit)
     check_name("first name", first_name)
     check_name("last name", last_name)
     local, _, domain = email.partition("@")
     if not local or "." not in domain or " " in email:
         raise ValueError("Please enter a valid email address.")
-    if len(password) < MIN_PASSWORD:
-        raise ValueError(f"Use at least {MIN_PASSWORD} characters for your password.")
+    check_password_strength(
+        password, first_name=first_name, last_name=last_name, email=email)
     if role == "fellow" and cohort not in COHORTS:
         raise ValueError("Please choose your cohort.")
     if role == "alumni" and not cohort:
         raise ValueError("Please type your cohort.")
     if role == "staff":
         cohort = None
-    for label, value, limit in (("first name", first_name, MAX_NAME),
-                                ("last name", last_name, MAX_NAME),
-                                ("email", email, MAX_EMAIL),
-                                ("cohort", cohort or "", MAX_COHORT)):
-        if len(value) > limit:
-            raise ValueError(f"Your {label} must be {limit} characters or fewer.")
+    _check_length("cohort", cohort or "", MAX_COHORT)
 
     try:
         with conn:  # saves on success, undoes on error

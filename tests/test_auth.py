@@ -21,7 +21,7 @@ def sign_up(conn, settings, **changes):
         first_name="Ana",
         last_name="Example",
         email="ana@example.com",
-        password="password123",
+        password="Sunflower-42!",
         code=settings.fellow_code,
         cohort="Allagi",
     )
@@ -35,7 +35,7 @@ def signup_form(settings, **changes):
         first_name="Ana",
         last_name="Example",
         email="ana@example.com",
-        password="password123",
+        password="Sunflower-42!",
         code=settings.fellow_code,
         cohort="Allagi",
     )
@@ -125,8 +125,8 @@ def test_over_long_input_rejected(conn, settings, field, value):
 def test_short_password_rejected(conn, settings):
     """A 7-character password is refused and 8 is accepted."""
     with pytest.raises(ValueError, match="at least 8"):
-        sign_up(conn, settings, password="1234567")
-    assert sign_up(conn, settings, password="12345678")
+        sign_up(conn, settings, password="Ab1!xyz")
+    assert sign_up(conn, settings, password="Ab1!wxyz")
 
 
 def test_duplicate_email_any_case(conn, settings):
@@ -166,6 +166,88 @@ def test_names_that_are_not_names_are_rejected(conn, settings, field, name):
 def test_names_from_other_languages_are_accepted(conn, settings, name):
     """Accents, curly apostrophes, initials and non-English letters are allowed."""
     assert sign_up(conn, settings, first_name=name)
+
+
+@pytest.mark.parametrize("password, message", [
+    ("sunflower-42!", "capital letter"),
+    ("Sunflower-xx!", "number"),
+    ("Sunflower4242", "symbol"),
+    ("Sunflower 42", "symbol"),           # a space is not a symbol
+    ("Password123!", "too common"),
+    ("P@ssw0rd1!", "too common"),        # swapped-in symbols don't help
+    ("Qwerty123!", "too common"),
+    ("MarcyLab2026!", "too common"),
+    ("Xx-ana-2026!", "name or email"),     # first name
+    ("Xx-EXAMPLE-1!", "name or email"),    # last name, any capitals
+    ("Zz-mango77!", "name or email"),      # part of the email
+])
+def test_weak_password_rejected(conn, settings, password, message):
+    """A password needs a capital, a number and a symbol, and can't be guessable."""
+    with pytest.raises(ValueError, match=message):
+        sign_up(conn, settings, email="mango.q@example.com", password=password)
+    assert users(conn) == []
+
+
+@pytest.mark.parametrize("password", [
+    "Password1!A", "PasswordA1!", "Pass123word!", "@Dmin123!", "$Unshine1!",
+    "F00tba11!", "Aa123456!", "Abcd1234!", "Qwer1234!", "Pass1234!",
+    "Hello123!", "Spring2026!", "P@ssw0rd12345!@#", "Allagi2026!", "MarcyLabSchool1!",
+])
+def test_disguised_common_passwords_rejected(conn, settings, password):
+    """Extra letters or swapped symbols don't turn a common word into a good one."""
+    with pytest.raises(ValueError, match="too common"):
+        sign_up(conn, settings, password=password)
+
+
+def test_long_phrase_containing_a_common_word_is_accepted(conn, settings):
+    """A common word inside a much longer password is fine."""
+    assert sign_up(conn, settings, password="Winterberry-Fjord-9!")
+
+
+@pytest.mark.parametrize("first, last, email, password", [
+    ("Al", "Li", "al@example.org", "Al@example.org1"),   # the whole email
+    ("Li", "Wu", "q@example.org", "LiWu2026!"),          # short names joined
+    ("Jos\u00e9", "Test", "q@example.org", "Xx-Jose-9!"),  # accent left off
+    ("Nguy\u1ec5n", "Test", "q@example.org", "Xx-Nguyen-9!"),
+    ("प्रिया", "Test", "q@example.org", "Xx-प्रिया-9!A"),
+    ("Mango", "Test", "q@example.org", "Xx-M@ngo-9!"),   # swapped symbol
+])
+def test_disguised_name_or_email_rejected(conn, settings, first, last, email, password):
+    """The name and email are spotted even when written a little differently."""
+    with pytest.raises(ValueError, match="name or email"):
+        sign_up(conn, settings, first_name=first, last_name=last,
+                email=email, password=password)
+
+
+def test_very_long_password_rejected(conn, settings):
+    """A huge password is refused before any slow work is done on it."""
+    with pytest.raises(ValueError, match="128 characters or fewer"):
+        sign_up(conn, settings, password="A!a" + "1" * 200)
+
+
+def test_long_name_is_refused_before_the_password_is_checked(conn, settings):
+    """Over-long text is turned away before any slow work is done on it."""
+    with pytest.raises(ValueError, match="40 characters or fewer"):
+        sign_up(conn, settings, first_name="n" * 41, password="weak")
+
+
+def test_short_name_typed_with_an_accent_mark_does_not_block(conn, settings):
+    """An accent stored separately doesn't make a two-letter name count as three."""
+    assert sign_up(conn, settings, first_name="Le\u0302",
+                   password="Walnut-Maple-9!")
+
+
+def test_missing_pieces_are_listed_together(client, settings):
+    """One message says everything the password still needs, and keeps the name."""
+    response = client.post("/signup", data=signup_form(settings, password="walnutgrove"))
+    assert "a capital letter, a number and a symbol" in response.text
+    assert 'value="Ana"' in response.text
+
+
+def test_very_short_names_do_not_block_passwords(conn, settings):
+    """A one or two letter name may appear inside a password."""
+    assert sign_up(conn, settings, first_name="Al", last_name="Li",
+                   email="al@example.org", password="Walnut-Alto-Lime-9!")
 
 
 # ----------------------------------------------------------------------
@@ -237,7 +319,7 @@ def test_login_through_the_page(client, conn, settings):
     """The right email and password log in through the login form."""
     sign_up(conn, settings)
     response = client.post(
-        "/login", data={"email": "ana@example.com", "password": "password123"})
+        "/login", data={"email": "ana@example.com", "password": "Sunflower-42!"})
     assert response.status_code == 303
     assert response.headers["location"] == "/"
     assert "Ana Example" in client.get("/").text
@@ -247,8 +329,8 @@ def test_wrong_password(conn, settings):
     """Only the right email and password pair is accepted."""
     user_id = sign_up(conn, settings)
     assert auth.log_in(conn, "ana@example.com", "wrong-password") is None
-    assert auth.log_in(conn, "nobody@example.com", "password123") is None
-    assert auth.log_in(conn, " ANA@example.com ", "password123") == user_id
+    assert auth.log_in(conn, "nobody@example.com", "Sunflower-42!") is None
+    assert auth.log_in(conn, " ANA@example.com ", "Sunflower-42!") == user_id
 
 
 def test_session_of_missing_user_is_logged_out(client, conn, settings):
@@ -269,7 +351,7 @@ def test_password_is_hashed(conn, settings):
     sign_up(conn, settings)
     sign_up(conn, settings, email="ben@example.com")
     first, second = (row["password_hash"] for row in users(conn))
-    assert "password123" not in first
+    assert "Sunflower-42!" not in first
     assert first != second
 
 
@@ -289,7 +371,7 @@ def test_blocked_login_rejects_right_password(client, conn, settings):
     for _ in range(5):
         client.post("/login", data={"email": "ana@example.com", "password": "no"})
     response = client.post(
-        "/login", data={"email": "ANA@example.com", "password": "password123"})
+        "/login", data={"email": "ANA@example.com", "password": "Sunflower-42!"})
     assert response.status_code == 429
     assert "Too many" in response.text
     assert client.get("/").status_code == 303

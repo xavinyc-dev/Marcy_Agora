@@ -141,6 +141,7 @@ Earlier ideas set aside: a "free now" help finder, a directory, cohort bingo, a 
 - Everyone gives a first and a last name, so people can tell who is who. Names use letters from any language, spaces, hyphens, apostrophes and periods.
 - Fellows choose their cohort at sign-up and can't change it later, so cross-cohort counts stay honest.
 - Repeated wrong passwords or invite codes are slowed down, so they can't be guessed quickly.
+- A new password needs at least 8 characters, a capital letter, a number and a symbol. Common passwords and ones containing the person's name or email are refused.
 - Passwords are stored hashed, never as plain text. Secrets and codes live in `.env`.
 - People can edit or delete only their own things, and the server checks this.
 - Profile pictures must be JPEG, PNG or WebP, up to 5 MB. The server checks that the file really is an image, then crops it square, shrinks it and saves a fresh copy, which removes hidden data such as location. Pictures are visible only after login, are never committed to the repo, and can be replaced or removed by their owner.
@@ -165,6 +166,8 @@ Edge cases noted for later:
 - Two people can have the same name. Cohort tells them apart until there are pictures.
 - There is no filter for offensive words. Skipped for the demo; reconsider with real users.
 - Accounts made before a rule was added aren't rechecked.
+- The common-password list is short, so some guessable passwords pass. Scripts without capital letters can't meet the capital rule alone.
+- Under consideration: replace shared invite codes with a one-time link for each person's email, sent by staff. It needs hosting and Marcy's permission to use the email list.
 - A few real names are refused: those needing an invisible joiner (some Persian and Sinhala names) or unusual punctuation, such as a middle dot or a special hyphen.
 - Lookalike letters from other alphabets, heavily stacked accents and words like "Staff" in a name are still accepted. Stacked accents could overflow nameplates in the hallway.
 - The name rules don't apply to the alumni cohort, which can still be invisible or misleading.
