@@ -4,10 +4,11 @@ Every function that changes something takes the logged-in person's id, and
 every query is limited to that id, so nobody can change another office.
 """
 
+import re
 import sqlite3
 import unicodedata
 from contextlib import contextmanager
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from src import auth
 from src.cleaning import INVISIBLE, one_line, paragraphs, same_thing_key
@@ -20,19 +21,29 @@ MAX_ASK_ME = 120
 MAX_LABEL = 40
 MAX_NOTE = 300
 MAX_LINK = 200
-MAX_DISCORD = 40
+MAX_CUSTOM = 6  # contacts the person names themselves
+MAX_CUSTOM_NAME = 30
+MAX_USERNAME = 40
 
-# Platform: the site its link must be on ("" means no rule).
-PLATFORMS = {
-    "email": "", "linkedin": "linkedin.com", "github": "github.com",
-    "slack": "slack.com", "discord": "", "instagram": "instagram.com",
-    "steam": "steamcommunity.com", "other": "",
+# The contacts everyone is offered.
+MAIN_CONTACTS = {"email": "Email", "linkedin": "LinkedIn", "github": "GitHub",
+                 "slack": "Slack"}
+# Sites we know: where a link must be, and what a profile's path looks like.
+# Slack links point to many kinds of page, so only its site is checked.
+# We can't visit the link, so this can't prove whose profile it is.
+SITES = {
+    "linkedin": ("linkedin.com", r"/in/[^/]+/?"),
+    "github": ("github.com", r"/[^/]+/?"),
+    "slack": ("slack.com", r".*"),
+    "instagram": ("instagram.com", r"/[^/]+/?"),
+    "steam": ("steamcommunity.com", r"/(id|profiles)/[^/]+/?"),
 }
-PLATFORM_NAMES = {
-    "email": "Email", "linkedin": "LinkedIn", "github": "GitHub",
-    "slack": "Slack", "discord": "Discord", "instagram": "Instagram",
-    "steam": "Steam", "other": "Other link",
-}
+# On these, a subdomain such as gist.github.com is something else.
+MAIN_SITE_ONLY = {"github", "instagram", "steam"}
+# Pages that sit where a username would but aren't anyone's profile.
+NOT_PROFILES = {"accounts", "explore", "features", "join", "login", "logout",
+                "marketplace", "p", "reel", "reels", "search", "settings",
+                "signup", "stories"}
 
 
 class Invalid(ValueError):
@@ -145,31 +156,135 @@ def _clean_email(value: str) -> str:
     return f"{local}@{domain.lower()}"  # capitals before the @ can matter
 
 
-def _clean_contact(platform: str, value: str) -> str:
-    if platform == "email":
-        return _clean_email(value) if value.strip() else ""
-    if platform == "discord":
-        value = one_line(value).removeprefix("@")
-        if problem := _too_long("Discord username", value, MAX_DISCORD):
-            raise ValueError(problem)
-        return value
-    return clean_link(value, PLATFORMS[platform])
+def _site_link(url: str, site: str) -> str:
+    """A link that must be somebody's page on a site we know."""
+    host, profile = SITES[site]
+    url = clean_link(url, host)
+    if not url:
+        return ""
+    parts = urlsplit(url)
+    names = [unquote(part).casefold() for part in parts.path.split("/") if part]
+    if (not re.fullmatch(profile, parts.path)
+            # "%2F" is a hidden "/", which would make one part into several.
+            or any("/" in part or "\\" in part for part in names)
+            # A browser follows "..", which could leave the profile part.
+            or "." in names or ".." in names
+            or (site in MAIN_SITE_ONLY
+                and parts.hostname not in (host, "www." + host))
+            or (site in ("github", "instagram") and names[0] in NOT_PROFILES)):
+        raise ValueError("Use the link to your own profile page.")
+    return url
+
+
+def _words(name: str) -> list[str]:
+    """"Gìthub page" and "GITHUB page" both become ["github", "page"]."""
+    # Built on same_thing_key, so names that would be saved as one look as one.
+    parts = unicodedata.normalize("NFKD", same_thing_key(name))
+    parts = "".join(c for c in parts if unicodedata.category(c)[0] != "M")
+    return re.split(r"[\W_]+", parts)
+
+
+def _plain_letters(name: str) -> str:
+    """"Git-Hub" and "git hub" both become "github"."""
+    return "".join(_words(name))
+
+
+def _site_named_in(name: str) -> str | None:
+    """The known site a contact's name mentions, if any."""
+    for site in SITES:
+        # "steam" hides inside "Esports team", so it must start a word.
+        if site == "steam":
+            if any(word.startswith(site) for word in _words(name)):
+                return site
+        elif site in _plain_letters(name):
+            return site
+    return None
+
+
+def _custom_name(name: str) -> str:
+    if not name:
+        raise ValueError("Give this contact a name, such as Discord.")
+    if not _plain_letters(name):
+        raise ValueError("The name needs at least one letter or number.")
+    if problem := _too_long("contact name", name, MAX_CUSTOM_NAME):
+        raise ValueError(problem)
+    if _plain_letters(name) in MAIN_CONTACTS:
+        # Otherwise any address could be passed off as, say, LinkedIn.
+        raise ValueError(f'"{name}" has its own box above.')
+    return name
+
+
+def _custom_value(name: str, value: str) -> str:
+    """A web address becomes a link; anything else is a username, as text."""
+    # "@" goes first, so that "@https://..." is still checked as a link.
+    value = one_line(value).lstrip("@ ")
+    if value.lower().startswith(("http://", "https://")):
+        # "My GitHub" or "Work LinkedIn" must really go to that site.
+        site = _site_named_in(name)
+        return _site_link(value, site) if site else clean_link(value)
+    if not value:
+        raise ValueError("Add a username or link, or clear the name.")
+    if problem := _too_long("username", value, MAX_USERNAME):
+        raise ValueError(problem)
+    return value
+
+
+def _is_link(value: str) -> bool:
+    """Only a well-formed web address is ever shown as a link."""
+    if not value.lower().startswith(("http://", "https://")):
+        return False
+    try:
+        return bool(clean_link(value))
+    except ValueError:
+        return False
 
 
 def set_contacts(conn: sqlite3.Connection, user_id: int,
-                 values: dict[str, str], main: str = "") -> None:
-    """Replace the person's whole contact list. Bad input changes nothing."""
-    cleaned, errors = {}, {}
+                 values: dict[str, str],
+                 custom: list[tuple[str, str]] = (), main: str = "") -> None:
+    """Replace the person's whole contact list. Bad input changes nothing.
+
+    `values` holds the main four; `custom` holds (name, username or link)
+    pairs in form order. `main` is "email", "custom-1" and so on.
+    """
+    rows, errors = {}, {}  # rows: form key -> (platform, label, label_key, value)
     for platform, value in values.items():
-        if platform not in PLATFORMS:
+        if platform not in MAIN_CONTACTS:
             errors["main"] = "That contact type isn't supported."
             continue
+        label = MAIN_CONTACTS[platform]
         try:
-            if tidy := _clean_contact(platform, value):
-                cleaned[platform] = tidy
+            value = (_clean_email(value) if value.strip() else ""
+                     ) if platform == "email" else _site_link(value, platform)
         except ValueError as error:
-            errors[platform] = f"{PLATFORM_NAMES[platform]}: {error}"
-    if main and main not in cleaned and main not in errors:
+            errors[platform] = f"{label}: {error}"
+            continue
+        if value:
+            rows[platform] = (platform, label, platform, value)
+
+    used, count = set(), 0
+    for number, (name, value) in enumerate(custom, start=1):
+        name = one_line(name)
+        if not name and not value.strip():
+            continue  # an empty pair of boxes
+        if count >= MAX_CUSTOM:
+            errors["main"] = f"You can add up to {MAX_CUSTOM} contacts of your own."
+            break
+        count += 1
+        field = f"custom_name_{number}"
+        try:
+            name = _custom_name(name)
+            key = same_thing_key(name)
+            if key in used:
+                raise ValueError(f'You already listed "{name}".')
+            used.add(key)
+            field = f"custom_value_{number}"
+            rows[f"custom-{number}"] = (
+                "custom", name, key, _custom_value(name, value))
+        except ValueError as error:
+            errors[field] = f"{name or 'Extra contact'}: {error}"
+
+    if main and main not in rows and not errors:
         errors["main"] = "Fill in the contact you chose as preferred."
     if errors:
         raise Invalid(errors)
@@ -177,10 +292,10 @@ def set_contacts(conn: sqlite3.Connection, user_id: int,
     with _one_step(conn):
         conn.execute("DELETE FROM contacts WHERE user_id = ?", (user_id,))
         conn.executemany(
-            "INSERT INTO contacts (user_id, platform, value, is_main) "
-            "VALUES (?, ?, ?, ?)",
-            [(user_id, platform, value, platform == main)
-             for platform, value in cleaned.items()])
+            "INSERT INTO contacts "
+            "(user_id, platform, label, label_key, value, is_main) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            [(user_id, *row, key == main) for key, row in rows.items()])
 
 
 # --- Skills and interests ---
@@ -281,12 +396,14 @@ def get_office(conn: sqlite3.Connection, user_id: int) -> dict | None:
     if user is None:
         return None
     contacts = conn.execute(
-        "SELECT platform, value, is_main FROM contacts WHERE user_id = ? "
+        "SELECT platform, label, value, is_main, rowid AS position "
+        "FROM contacts WHERE user_id = ? "
         "ORDER BY is_main DESC, rowid", (user_id,)).fetchall()
     items = conn.execute(
         "SELECT id, kind, label, note, link FROM office_items "
         "WHERE user_id = ? ORDER BY id", (user_id,)).fetchall()
-    return {"user": dict(user), "contacts": [dict(c) for c in contacts],
+    contacts = [dict(c, is_link=_is_link(c["value"])) for c in contacts]
+    return {"user": dict(user), "contacts": contacts,
             "items": [dict(i) for i in items]}
 
 

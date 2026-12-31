@@ -19,6 +19,7 @@ HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")  # escapes user text
 
 BLOCKED = "Too many wrong tries. Please wait 15 minutes and try again."
+CUSTOM = range(1, offices.MAX_CUSTOM + 1)
 LARGEST_ID = 2**63 - 1  # the biggest number SQLite can hold
 # After a save, the next page shows one of these (never text from the address).
 SAVED = {"profile": "Profile saved.", "added": "Added to your office.",
@@ -172,17 +173,37 @@ def add_office_routes(app: FastAPI) -> None:
         A refused form is filled with what was typed.
         """
         office = offices.get_office(conn, user["id"])
-        contacts = {c["platform"]: c["value"] for c in office["contacts"]}
-        contacts["main"] = next(
-            (c["platform"] for c in office["contacts"] if c["is_main"]), "")
+        contacts = contact_boxes(office["contacts"])
         current = {"about": office["user"], "skills": {}, "contacts": contacts}
+        refused = typed is not None
+        typed = typed if refused else current[section]
+        # The person's own boxes: the filled ones and two empty, up to the limit.
+        filled = max((n for n in CUSTOM if typed.get(f"custom_name_{n}")
+                      or typed.get(f"custom_value_{n}")), default=0)
+        boxes = range(1, min(filled + 2, offices.MAX_CUSTOM) + 1)
         return page(
             request, f"edit_{section}.html", status, user=user, office=office,
             section=section,
-            typed=current[section] if typed is None else typed,
-            refused=typed is not None, errors=errors or {}, saved=saved,
-            kinds=offices.KINDS, platforms=offices.PLATFORM_NAMES,
+            typed=typed, refused=refused, errors=errors or {}, saved=saved,
+            boxes=boxes, kinds=offices.KINDS, platforms=offices.MAIN_CONTACTS,
             max_items=offices.MAX_ITEMS, limits=offices)
+
+    def contact_boxes(contacts):
+        """Saved contacts, under the names of the form's boxes."""
+        boxes, number = {"main": ""}, 0
+        # Saved order, so choosing a preferred one doesn't move the boxes.
+        for contact in sorted(contacts, key=lambda c: c["position"]):
+            key = contact["platform"]
+            if key == "custom":
+                number += 1
+                key = f"custom-{number}"
+                boxes[f"custom_name_{number}"] = contact["label"]
+                boxes[f"custom_value_{number}"] = contact["value"]
+            else:
+                boxes[key] = contact["value"]
+            if contact["is_main"]:
+                boxes["main"] = key
+        return boxes
 
     def item_page(request, user, item_id, item, status=200, errors=None):
         return page(request, "item_form.html", status, user=user,
@@ -247,13 +268,19 @@ def add_office_routes(app: FastAPI) -> None:
     def save_contacts(request: Request, typed: dict = Depends(form_text),
                       user: sqlite3.Row = Depends(current_user),
                       conn: sqlite3.Connection = Depends(get_conn)):
-        values = {name: typed.get(name, "") for name in offices.PLATFORMS}
+        values = {name: typed.get(name, "") for name in offices.MAIN_CONTACTS}
+        custom = [(typed.get(f"custom_name_{n}", ""),
+                   typed.get(f"custom_value_{n}", "")) for n in CUSTOM]
         main = typed.get("main", "")
         try:
-            offices.set_contacts(conn, user["id"], values, main)
+            offices.set_contacts(conn, user["id"], values, custom, main)
         except offices.Invalid as error:
+            boxes = {**values, "main": main}
+            for number, (name, value) in zip(CUSTOM, custom):
+                boxes[f"custom_name_{number}"] = name
+                boxes[f"custom_value_{number}"] = value
             return edit_page("contacts", request, conn, user, 400,
-                             errors=error.errors, typed={**values, "main": main})
+                             errors=error.errors, typed=boxes)
         return saved("/office/edit/contacts", "contacts")
 
     @app.post("/office/items")
@@ -311,8 +338,7 @@ def add_office_routes(app: FastAPI) -> None:
         office = offices.get_office(conn, user_id)
         if office is None:
             raise not_found()
-        return page(request, "office.html", user=user, office=office,
-                    platforms=offices.PLATFORM_NAMES)
+        return page(request, "office.html", user=user, office=office)
 
 
 def create_default_app() -> FastAPI:

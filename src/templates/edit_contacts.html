@@ -7,16 +7,28 @@
   <form method="post" action="/office/contacts">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% for platform, name in platforms.items() %}
-    {% set help = "Your username." if platform == "discord" else
-                  "Any email you want to share." if platform == "email" else
-                  "A full link starting with https://" %}
+    {% set help = "Any email you want to share." if platform == "email" else
+                  "Your profile link, like https://www.linkedin.com/in/your-name" if platform == "linkedin" else
+                  "Your profile link, starting with https://github.com/" if platform == "github" else
+                  "A link starting with https:// on slack.com" %}
     {{ field(platform, name, typed[platform], errors, help) }}
     {% endfor %}
+
+    <h3>Your own</h3>
+    <p>Add up to {{ limits.MAX_CUSTOM }}, such as Discord, Instagram or a portfolio. Save to get more empty boxes.</p>
+    {% for n in boxes %}
+    {{ field("custom_name_" ~ n, "Contact " ~ n ~ " name", typed["custom_name_" ~ n], errors, "Up to " ~ limits.MAX_CUSTOM_NAME ~ " characters.") }}
+    {{ field("custom_value_" ~ n, "Contact " ~ n ~ " username or link", typed["custom_value_" ~ n], errors, "A username up to " ~ limits.MAX_USERNAME ~ " characters, or a link up to " ~ limits.MAX_LINK ~ ". For a link, start it with https://") }}
+    {% endfor %}
+
     <fieldset id="main" tabindex="-1" {% if errors.main %}aria-describedby="main-error"{% endif %}>
       <legend>Best way to reach you</legend>
       <label class="choice"><input type="radio" name="main" value="" {% if not typed.main %}checked{% endif %}> No preference</label>
       {% for platform, name in platforms.items() %}
       <label class="choice"><input type="radio" name="main" value="{{ platform }}" {% if typed.main == platform %}checked{% endif %}> {{ name }}</label>
+      {% endfor %}
+      {% for n in boxes %}
+      <label class="choice"><input type="radio" name="main" value="custom-{{ n }}" {% if typed.main == "custom-" ~ n %}checked{% endif %}> {{ typed["custom_name_" ~ n] or "Contact " ~ n }}</label>
       {% endfor %}
     </fieldset>
     {% if errors.main %}<p class="field-error" id="main-error">{{ errors.main }}</p>{% endif %}

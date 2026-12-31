@@ -130,6 +130,8 @@
 
 **Approved additions (owner, December 31).** New forms, including Task 3's, must carry the token from `src/csrf.py`. Entries can be edited (`offices.update_item`, `get_item`, `GET /office/items/{item_id}/edit`, `POST /office/items/{item_id}`), deleting asks first, contacts save through `POST /office/contacts`, each form has its own page (`/office/edit`, `/office/edit/skills`, `/office/edit/contacts`) so saving one can't lose typing in another, (templates `edit_base`, `edit_about`, `edit_skills` and `edit_contacts`, replacing `office_edit`), and each person lists a name once. Limits: introduction 300, "Ask me about" 120, name 40, description 300, link 200, Discord 40. Over-long text is refused and shown again, never cut. The 8-entry limit and duplicate rule hold under simultaneous saves. Edited names keep their capitals.
 
+**Contacts change (owner, December 31).** Replaces the fixed platform list above. Main four: email, LinkedIn, GitHub, Slack. Plus up to 6 the person names (name 30, username 40, link 200): `offices.set_contacts(conn, user_id, values, custom, main)`, where `custom` is (name, value) pairs and `main` is a key such as `email` or `custom-1`. Profile links on LinkedIn, GitHub, Instagram and Steam must be profile pages, also when the contact's name contains the site's name; Slack links must be on slack.com. No check can prove whose profile it is or what is on it.
+
 ### Task 3: Post Board
 
 **Files:** Create `src/posts.py`, `src/templates/{board,post,post_new}.html`, `tests/test_posts.py`. Modify `src/config.py`, `src/db.py`, `src/main.py`, `src/templates/office.html`.

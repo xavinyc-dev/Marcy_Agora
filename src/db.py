@@ -2,6 +2,26 @@
 
 import sqlite3
 
+# Ways to reach someone: the main four, plus a few the person names.
+# Kept apart from SCHEMA because upgrading an old database needs them too.
+CONTACTS_TABLE = """
+CREATE TABLE IF NOT EXISTS contacts (
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    platform  TEXT NOT NULL CHECK (platform IN
+                  ('email', 'linkedin', 'github', 'slack', 'custom')),
+    label     TEXT NOT NULL,  -- the name shown, e.g. "Discord"
+    label_key TEXT NOT NULL,  -- so one name can't be listed twice
+    value     TEXT NOT NULL,
+    is_main   INTEGER NOT NULL DEFAULT 0 CHECK (is_main IN (0, 1)),
+    PRIMARY KEY (user_id, label_key)
+)
+"""
+# At most one preferred contact per person.
+CONTACTS_INDEX = """
+CREATE UNIQUE INDEX IF NOT EXISTS one_main_contact
+    ON contacts(user_id) WHERE is_main = 1
+"""
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,18 +48,8 @@ CREATE TABLE IF NOT EXISTS office_items (
     UNIQUE (user_id, label_key)
 );
 
--- Ways to reach someone, one row per platform.
-CREATE TABLE IF NOT EXISTS contacts (
-    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    platform TEXT NOT NULL CHECK (platform IN ('email', 'linkedin', 'github',
-                 'slack', 'discord', 'instagram', 'steam', 'other')),
-    value    TEXT NOT NULL,
-    is_main  INTEGER NOT NULL DEFAULT 0 CHECK (is_main IN (0, 1)),
-    PRIMARY KEY (user_id, platform)
-);
--- At most one preferred contact per person.
-CREATE UNIQUE INDEX IF NOT EXISTS one_main_contact
-    ON contacts(user_id) WHERE is_main = 1;
+""" + CONTACTS_TABLE + """;
+""" + CONTACTS_INDEX + """;
 
 CREATE TABLE IF NOT EXISTS failed_tries (
     key      TEXT NOT NULL,  -- 'login:<email>' or 'code:<network address>'
@@ -60,6 +70,7 @@ def connect(path: str) -> sqlite3.Connection:
 def init(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     _split_names(conn)
+    _rebuild_contacts(conn)
 
 
 def _split_names(conn: sqlite3.Connection) -> None:
@@ -81,6 +92,43 @@ def _split_names(conn: sqlite3.Connection) -> None:
                         ELSE trim(substr(name, instr(name, ' ') + 1)) END
             """)
             conn.execute("ALTER TABLE users DROP COLUMN name")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def _rebuild_contacts(conn: sqlite3.Connection) -> None:
+    """The first contacts table only allowed fixed platforms. Keep every row."""
+    # SQLite can't change a CHECK rule, so copy the rows into a new table.
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        columns = [row["name"] for row in conn.execute("PRAGMA table_info(contacts)")]
+        if "label" not in columns:
+            conn.execute("ALTER TABLE contacts RENAME TO contacts_old")
+            conn.execute("DROP INDEX IF EXISTS one_main_contact")
+            conn.execute(CONTACTS_TABLE)
+            conn.execute(CONTACTS_INDEX)
+            conn.execute("""
+                INSERT INTO contacts
+                    (user_id, platform, label, label_key, value, is_main)
+                SELECT user_id,
+                    CASE WHEN platform IN ('email', 'linkedin', 'github', 'slack')
+                        THEN platform ELSE 'custom' END,
+                    name, lower(name), value, is_main
+                FROM (SELECT rowid AS position, *, CASE platform
+                          WHEN 'email' THEN 'Email'
+                          WHEN 'linkedin' THEN 'LinkedIn'
+                          WHEN 'github' THEN 'GitHub'
+                          WHEN 'slack' THEN 'Slack'
+                          WHEN 'discord' THEN 'Discord'
+                          WHEN 'instagram' THEN 'Instagram'
+                          WHEN 'steam' THEN 'Steam'
+                          ELSE 'Other link' END AS name
+                      FROM contacts_old)
+                ORDER BY position
+            """)
+            conn.execute("DROP TABLE contacts_old")
         conn.commit()
     except Exception:
         conn.rollback()

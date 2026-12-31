@@ -71,7 +71,8 @@ def test_forged_user_id_on_profile_and_contacts(client, conn, ana, ben):
     forged = {"user_id": str(ana), "id": str(ana)}
     client.post("/office/edit", data={**profile(
         first_name="Benny", last_name="Okafor", intro="mine"), **forged})
-    client.post("/office/contacts", data={"discord": "ben", **forged})
+    client.post("/office/contacts", data={
+        "custom_name_1": "Discord", "custom_value_1": "ben", **forged})
     mine, theirs = offices.get_office(conn, ben), offices.get_office(conn, ana)
     assert (mine["user"]["first_name"], len(mine["contacts"])) == ("Benny", 1)
     assert (theirs["user"]["first_name"], theirs["user"]["intro"],
@@ -81,9 +82,10 @@ def test_forged_user_id_on_profile_and_contacts(client, conn, ana, ben):
 def test_refused_contacts_keep_the_good_boxes_and_choice(client, ana):
     log_in(client)
     text = client.post("/office/contacts", data={
-        "discord": "ana_keeps", "github": "nope", "main": "discord"}).text
-    assert 'value="ana_keeps"' in text
-    assert 'value="discord" checked' in text
+        "custom_name_1": "Discord", "custom_value_1": "ana_keeps",
+        "github": "nope", "main": "custom-1"}).text
+    assert 'value="ana_keeps"' in text and 'value="Discord"' in text
+    assert 'value="custom-1" checked' in text
 
 
 def test_preferred_contact_error_can_take_focus(client, ana):
@@ -104,7 +106,8 @@ def test_whole_journey_through_the_pages(client, conn, ana):
     assert added.headers["location"] == "/office/edit/skills?saved=added"
     client.post("/office/items/1", data={**ITEM, "label": "Data cleaning"})
     reached = client.post("/office/contacts", data={
-        "discord": "ana_r", "main": "discord"})
+        "custom_name_1": "Discord", "custom_value_1": "ana_r",
+        "main": "custom-1"})
     assert reached.headers["location"] == "/office/edit/contacts?saved=contacts"
     text = client.get(f"/office/{ana}").text
     for expected in ("Ana Reyes", "I like maps.", "Ask me about", "SQL",
@@ -217,3 +220,40 @@ def test_people_lists_others_with_links(client, ana, ben):
 def test_empty_people_page(client, ana):
     log_in(client)
     assert "No one else is here yet" in client.get("/people").text
+
+
+def test_boxes_for_your_own_contacts_grow_up_to_six(client, conn, ana):
+    """Filled boxes plus two empty ones, never more than six."""
+    log_in(client)
+    boxes = lambda: client.get("/office/edit/contacts").text.count('name="custom_name_')
+    assert boxes() == 2
+    offices.set_contacts(conn, ana, {}, [("Twitch", "a")])
+    assert boxes() == 3
+    offices.set_contacts(conn, ana, {}, [(f"G{n}", "a") for n in range(6)])
+    assert boxes() == 6
+
+
+def test_custom_contact_is_escaped_and_errors_sit_by_the_box(client, conn, ana):
+    log_in(client)
+    client.post("/office/contacts", data={
+        "custom_name_1": "<b>x</b>", "custom_value_1": "<i>y</i>"})
+    text = client.get(f"/office/{ana}").text
+    assert "<b>x" not in text and "<i>y" not in text
+    refused = client.post("/office/contacts", data={"custom_value_2": "orphan"})
+    assert refused.status_code == 400 and 'value="orphan"' in refused.text
+    assert 'href="#custom_name_2"' in refused.text
+
+
+def test_preferring_a_contact_keeps_the_box_order(client, conn, ana):
+    offices.set_contacts(conn, ana, {}, [("Twitch", "a"), ("Discord", "b")],
+                         "custom-2")
+    log_in(client)
+    text = client.get("/office/edit/contacts").text
+    assert text.index('value="Twitch"') < text.index('value="Discord"')
+    assert 'value="custom-2" checked' in text
+
+
+def test_custom_boxes_explain_their_rules(client, ana):
+    log_in(client)
+    text = client.get("/office/edit/contacts").text
+    assert "Up to 30 characters" in text and "start it with https://" in text

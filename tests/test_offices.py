@@ -23,7 +23,7 @@ def items(conn, user_id):
 
 
 def contacts(conn, user_id):
-    return {c["platform"]: c["value"]
+    return {c["label"].lower(): c["value"]
             for c in offices.get_office(conn, user_id)["contacts"]}
 
 
@@ -304,7 +304,6 @@ def test_unsafe_links_rejected(link):
     ("slack", "https://marcy.slack.com/team/U1"),
     ("linkedin", "https://www.linkedin.com/in/ana"),
     ("github", "HTTPS://GitHub.com/ana"),
-    ("other", "http://ana.example.com/portfolio?page=1"),
 ])
 def test_good_links_accepted(conn, ana, platform, link):
     """A platform's own site or a part of it is fine."""
@@ -323,10 +322,11 @@ def test_lookalike_sites_rejected(conn, ana, platform, link):
         offices.set_contacts(conn, ana, {platform: link})
 
 
-def test_contact_email_and_discord(conn, ana):
-    """Email lowercases only the domain; Discord loses a leading @."""
+def test_contact_email_and_username(conn, ana):
+    """Email lowercases only the domain; a username loses a leading @."""
     offices.set_contacts(conn, ana, {
-        "email": " Ana.R@Example.COM ", "discord": "@Ana_R", "github": ""})
+        "email": " Ana.R@Example.COM ", "github": ""},
+        [("Discord", "@Ana_R")])
     assert contacts(conn, ana) == {
         "email": "Ana.R@example.com", "discord": "Ana_R"}
 
@@ -339,27 +339,140 @@ def test_contact_email_and_discord(conn, ana):
     ({"email": "ana\u200b@example.com"}, ""),
     ({"email": "a%40x.example%2Cb@y.example"}, ""),
     ({"email": "a" * 243 + "@example.com"}, ""),
-    ({"discord": "x" * 41}, ""),
     ({"myspace": "https://example.com"}, ""),
     ({"github": "https://github.com/a"}, "email"),
 ])
 def test_bad_contacts_change_nothing(conn, ana, values, main):
     """One bad value keeps the earlier list exactly as it was."""
-    offices.set_contacts(conn, ana, {"discord": "kept"}, "discord")
+    offices.set_contacts(conn, ana, {}, [("Discord", "kept")], "custom-1")
     with pytest.raises(ValueError):
         offices.set_contacts(conn, ana, {"slack": "https://slack.com/a", **values},
-                             main)
+                             main=main)
     assert contacts(conn, ana) == {"discord": "kept"}
 
 
 def test_only_one_preferred_contact(conn, ana):
     """Choosing a new preferred way replaces the old one."""
-    values = {"email": "ana@example.com", "discord": "ana"}
-    offices.set_contacts(conn, ana, values, "discord")
-    offices.set_contacts(conn, ana, values, "email")
+    values, custom = {"email": "ana@example.com"}, [("Discord", "ana")]
+    offices.set_contacts(conn, ana, values, custom, "custom-1")
+    offices.set_contacts(conn, ana, values, custom, "email")
     marked = [c["platform"] for c in offices.get_office(conn, ana)["contacts"]
               if c["is_main"]]
     assert marked == ["email"]
+
+
+# --- Your own contacts ---
+
+def test_six_of_your_own(conn, ana):
+    """Six extra contacts are saved, in order, beside the main ones."""
+    custom = [(f"Game {n}", f"ana{n}") for n in range(1, 7)]
+    offices.set_contacts(conn, ana, {"email": "a@example.com"}, custom)
+    saved = offices.get_office(conn, ana)["contacts"]
+    assert [c["label"] for c in saved] == ["Email"] + [n for n, _ in custom]
+
+
+def test_seventh_of_your_own_rejected(conn, ana):
+    with pytest.raises(ValueError, match="up to 6"):
+        offices.set_contacts(conn, ana, {}, [(f"G{n}", "a") for n in range(7)])
+    assert contacts(conn, ana) == {}
+
+
+def test_only_real_web_addresses_become_links(conn, ana):
+    """Anything else is shown as text, however it looks."""
+    offices.set_contacts(conn, ana, {}, [
+        ("Portfolio", "https://ana.example.com"),
+        ("PlayStation", "Ana_Plays"),
+        ("Odd", "javascript:alert(1)")])
+    assert [c["is_link"] for c in offices.get_office(conn, ana)["contacts"]] == [
+        True, False, False]
+
+
+@pytest.mark.parametrize("custom, message", [
+    ([("Twitch", "")], "Add a username or link"),
+    ([("", "ana")], "Give this contact a name"),
+    ([("!!!", "ana")], "letter or number"),
+    ([("x" * 31, "ana")], "The limit is 30"),
+    ([("Twitch", "x" * 41)], "The limit is 40"),
+    ([("Twitch", "https://exa mple.com")], "web address"),
+    ([("Twitch", "a"), ("  TWITCH ", "b")], "already"),
+    ([("LinkedIn", "https://evil.example")], "own box"),
+    ([("Linked In", "ana")], "own box"),
+    ([("git-hub", "ana")], "own box"),
+    ([("E-mail", "ana")], "own box"),
+    ([("\uff33lack", "ana")], "own box"),
+    ([("Instagram", "https://evil.example/ana")], "must be on instagram.com"),
+    ([("Steam", "https://steamcommunity.com/market")], "profile"),
+])
+def test_bad_custom_contact_changes_nothing(conn, ana, custom, message):
+    offices.set_contacts(conn, ana, {}, [("Discord", "kept")])
+    with pytest.raises(ValueError, match=message):
+        offices.set_contacts(conn, ana, {}, custom)
+    assert contacts(conn, ana) == {"discord": "kept"}
+
+
+@pytest.mark.parametrize("platform, link", [
+    ("linkedin", "https://www.linkedin.com/"),
+    ("linkedin", "https://www.linkedin.com/company/x"),
+    ("linkedin", "https://www.linkedin.com/in/"),
+    ("linkedin", "https://www.linkedin.com/redir/redirect?url=https://evil.example"),
+    ("linkedin", "https://www.linkedin.com/in/../redir/redirect"),
+    ("linkedin", "https://www.linkedin.com/in/%2e%2E/redir"),
+    ("github", "https://github.com"),
+    ("github", "https://github.com/?tab=x"),
+])
+def test_links_must_point_to_a_profile(conn, ana, platform, link):
+    """The right site is not enough: it has to be somebody's page."""
+    with pytest.raises(ValueError, match="profile"):
+        offices.set_contacts(conn, ana, {platform: link})
+
+
+@pytest.mark.parametrize("name, link", [
+    ("Instagram", "https://instagram.com/ana/"),
+    ("Steam", "https://steamcommunity.com/id/ana"),
+    ("steam", "https://steamcommunity.com/profiles/123"),
+])
+def test_good_custom_profile_links(conn, ana, name, link):
+    offices.set_contacts(conn, ana, {}, [(name, link)])
+    assert contacts(conn, ana) == {name.lower(): link}
+
+
+def test_old_contacts_table_keeps_every_contact(tmp_path):
+    """Upgrading moves Discord and friends into the person's own contacts."""
+    conn = db.connect(str(tmp_path / "old.db"))
+    db.init(conn)
+    conn.executescript("""
+        DROP TABLE contacts;
+        CREATE TABLE contacts (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            platform TEXT NOT NULL, value TEXT NOT NULL,
+            is_main INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, platform));
+        CREATE UNIQUE INDEX one_main_contact ON contacts(user_id)
+            WHERE is_main = 1;
+        INSERT INTO users (email, password_hash, first_name, last_name, role)
+            VALUES ('a@example.com', 'x', 'Ana', 'Reyes', 'staff');
+        INSERT INTO contacts VALUES
+            (1, 'github', 'https://github.com/ana', 0),
+            (1, 'discord', 'ana_r', 1), (1, 'instagram', 'https://instagram.com/a', 0),
+            (1, 'steam', 'https://steamcommunity.com/id/a', 0),
+            (1, 'other', 'https://ana.example.com', 0),
+            (1, 'email', 'a@example.com', 0),
+            (1, 'linkedin', 'https://linkedin.com/in/a', 0),
+            (1, 'slack', 'https://slack.com/a', 0);
+    """)
+    db.init(conn)
+    db.init(conn)  # running it again changes nothing
+    saved = offices.get_office(conn, 1)["contacts"]
+    assert [(c["platform"], c["label"], c["is_main"]) for c in saved] == [
+        ("custom", "Discord", 1), ("github", "GitHub", 0),
+        ("custom", "Instagram", 0), ("custom", "Steam", 0),
+        ("custom", "Other link", 0), ("email", "Email", 0),
+        ("linkedin", "LinkedIn", 0), ("slack", "Slack", 0)]
+    assert [c["value"] for c in saved][:3] == [
+        "ana_r", "https://github.com/ana", "https://instagram.com/a"]
+    with pytest.raises(sqlite3.IntegrityError):  # still one preferred only
+        conn.execute("UPDATE contacts SET is_main = 1")
+    conn.close()
 
 
 # --- People and privacy ---
@@ -393,3 +506,118 @@ def test_staff_see_people_by_name(conn, make_user):
     make_user("Sam Adams")
     names = [p["last_name"] for p in offices.list_people(conn, staff)]
     assert names == ["Adams", "Young"]
+
+
+# --- Ways around the link rules ---
+
+@pytest.mark.parametrize("value", [
+    "@https://evil.example/ana", "@ https://evil.example/ana",
+    "@@https://evil.example/ana", "@https://github.com@evil.example",
+])
+def test_an_at_sign_does_not_skip_the_link_checks(conn, ana, value):
+    with pytest.raises(ValueError):
+        offices.set_contacts(conn, ana, {}, [("Instagram", value)])
+    assert contacts(conn, ana) == {}
+
+
+@pytest.mark.parametrize("value", ["https://", "https://a b", "https://x@evil.example"])
+def test_a_badly_formed_saved_address_is_not_made_a_link(conn, ana, value):
+    """Old text that was never checked stays plain text."""
+    offices.set_contacts(conn, ana, {}, [("Discord", "ana")])
+    conn.execute("UPDATE contacts SET value = ?", (value,))
+    conn.commit()
+    assert offices.get_office(conn, ana)["contacts"][0]["is_link"] is False
+
+
+@pytest.mark.parametrize("name, link", [
+    ("GitHub2", "https://github.com/login/oauth/authorize?client_id=1"),
+    ("GitHub2", "https://github.com/a/repo/raw/main/file.zip"),
+    ("GitHub2", "https://gist.github.com/x"),
+    ("GitHub2", "https://github.com/login"),
+    ("Instagram", "https://www.instagram.com/p/abc"),
+    ("Instagram", "https://www.instagram.com/accounts/login/"),
+    ("Instagram", "https://www.instagram.com/explore"),
+    ("Steam", "https://steamcommunity.com/id/ana/inventory"),
+    ("My LinkedIn", "https://www.linkedin.com/in/ana/recent-activity"),
+])
+def test_other_pages_on_a_site_are_not_profiles(conn, ana, name, link):
+    with pytest.raises(ValueError, match="profile|must be on"):
+        offices.set_contacts(conn, ana, {}, [(name, link)])
+
+
+@pytest.mark.parametrize("name", [
+    "LinkedIn profile", "My GitHub", "LinkedIn.com", "Instagram 2",
+    "G\u00ecthub page", "Steam account"])
+def test_a_site_name_inside_a_name_brings_its_rule(conn, ana, name):
+    with pytest.raises(ValueError, match="must be on"):
+        offices.set_contacts(conn, ana, {}, [(name, "https://evil.example/ana")])
+
+
+def test_a_second_account_on_a_known_site_is_allowed(conn, ana):
+    offices.set_contacts(conn, ana, {}, [
+        ("Work LinkedIn", "https://uk.linkedin.com/in/ana/"),
+        ("School email", "ana@example.com")])
+    assert len(contacts(conn, ana)) == 2
+
+
+def test_one_bad_value_among_six_gives_only_its_own_error(conn, ana):
+    custom = [(f"Game {n}", "a") for n in range(6)]
+    custom[0] = ("Game 0", "x" * 41)
+    with pytest.raises(offices.Invalid) as refused:
+        offices.set_contacts(conn, ana, {}, custom)
+    assert list(refused.value.errors) == ["custom_value_1"]
+
+
+@pytest.mark.parametrize("first, second", [
+    ("C++", "C#"), ("\u0915\u093e", "\u0915\u0940")])
+def test_different_names_are_not_called_duplicates(conn, ana, first, second):
+    offices.set_contacts(conn, ana, {}, [(first, "a"), (second, "b")])
+    assert len(contacts(conn, ana)) == 2
+
+
+def test_failed_contacts_upgrade_leaves_the_old_table(tmp_path, monkeypatch):
+    conn = db.connect(str(tmp_path / "old.db"))
+    db.init(conn)
+    conn.executescript("""
+        DROP TABLE contacts;
+        CREATE TABLE contacts (user_id INTEGER, platform TEXT, value TEXT,
+                               is_main INTEGER);
+        INSERT INTO contacts VALUES (1, 'discord', 'kept', 0);
+    """)
+    monkeypatch.setattr(db, "CONTACTS_INDEX", "CREATE nonsense")
+    with pytest.raises(sqlite3.OperationalError):
+        db.init(conn)
+    assert [tuple(r) for r in conn.execute("SELECT * FROM contacts")] == [
+        (1, "discord", "kept", 0)]
+    conn.close()
+
+
+@pytest.mark.parametrize("name", [
+    "\U0001D406it\U0001D407ub", "Git\u3164Hub"])
+@pytest.mark.parametrize("main_box", [{}, {"github": "https://github.com/ana"}])
+def test_styled_or_hidden_letters_are_still_github(conn, ana, name, main_box):
+    with pytest.raises(ValueError, match="own box"):
+        offices.set_contacts(conn, ana, main_box,
+                             [(name, "https://evil.example/ana")])
+
+
+def test_styled_site_name_inside_a_name_brings_its_rule(conn, ana):
+    with pytest.raises(ValueError, match="must be on github.com"):
+        offices.set_contacts(conn, ana, {}, [
+            ("My \U0001D406it\U0001D407ub", "https://evil.example/ana")])
+
+
+@pytest.mark.parametrize("name", ["Esports team", "Girls team"])
+def test_team_is_not_mistaken_for_steam(conn, ana, name):
+    offices.set_contacts(conn, ana, {}, [(name, "https://example.com/us")])
+    assert contacts(conn, ana) == {name.lower(): "https://example.com/us"}
+
+
+@pytest.mark.parametrize("platform, link", [
+    ("github", "https://github.com/login%2Foauth%2Fauthorize"),
+    ("linkedin", "https://www.linkedin.com/in/..%2Fredir"),
+    ("github", "https://github.com/a%5Cb"),
+])
+def test_an_encoded_slash_is_refused(conn, ana, platform, link):
+    with pytest.raises(ValueError, match="profile"):
+        offices.set_contacts(conn, ana, {platform: link})

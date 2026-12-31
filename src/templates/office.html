@@ -17,11 +17,11 @@
   <h2>Contact</h2>
   <dl>
     {% for contact in office.contacts %}
-    <dt>{{ platforms[contact.platform] }}{% if contact.is_main %} <span class="preferred">Preferred</span>{% endif %}</dt>
+    <dt>{{ contact.label }}{% if contact.is_main %} <span class="preferred">Preferred</span>{% endif %}</dt>
     <dd>
-      {% if contact.platform == "discord" %}{{ contact.value }}
-      {% elif contact.platform == "email" %}<a href="mailto:{{ contact.value }}">{{ contact.value }}</a>
-      {% else %}<a href="{{ contact.value }}" rel="noopener noreferrer">{{ contact.value }}</a>{% endif %}
+      {% if contact.platform == "email" %}<a href="mailto:{{ contact.value }}">{{ contact.value }}</a>
+      {% elif contact.is_link %}<a href="{{ contact.value }}" rel="noopener noreferrer">{{ contact.value }}</a>
+      {% else %}{{ contact.value }}{% endif %}
     </dd>
     {% endfor %}
   </dl>
