@@ -5,7 +5,7 @@
 {% block content %}
 <h1>{{ person.first_name }} {{ person.last_name }}</h1>
 <p class="kind">{{ role_title(person.role, person.cohort) }}{% if person.cohort %} · {{ person.cohort }}{% endif %}</p>
-{% if mine %}<p><a href="/office/edit">Edit my office</a></p>{% endif %}
+{% if mine %}<p><a href="/office/edit">Edit My Office</a></p>{% endif %}
 
 {% if person.ask_me or person.intro %}
 <section>

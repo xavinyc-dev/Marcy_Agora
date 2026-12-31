@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Home{% endblock %}
+{% block title %}Campus{% endblock %}
 {% block content %}
-<h1>Welcome, {{ user.first_name }} {{ user.last_name }}</h1>
+<h1>Campus</h1>
+<p>Welcome, {{ user.first_name }} {{ user.last_name }}.</p>
 <dl>
   <dt>Role</dt><dd>{{ role_title(user.role, user.cohort) }}</dd>
   {% if user.cohort %}<dt>Cohort</dt><dd>{{ user.cohort }}</dd>{% endif %}
 </dl>
-<p><a href="/office/{{ user.id }}">Go to my office</a></p>
-<p><a href="/people">Meet people</a></p>
+<p><a href="/office/{{ user.id }}">Go to My Office</a></p>
+<p><a href="/people">Visit the Community Directory</a></p>
 <p><a href="/board">Read the Post Board</a></p>
 {% endblock %}

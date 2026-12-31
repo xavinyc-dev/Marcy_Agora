@@ -2,10 +2,10 @@
 {% from "_fields.html" import summary %}
 {% block title %}{% if errors %}Error: {% endif %}{% block section_title %}{% endblock %}{% endblock %}
 {% block content %}
-<h1>Edit my office</h1>
+<h1>Edit My Office</h1>
 <p>Everyone logged in to Marcy Agora can see what you save here.</p>
 <p><a href="/office/{{ user.id }}">View my office</a></p>
-<nav class="tabs" aria-label="Edit my office">
+<nav class="tabs" aria-label="Edit My Office">
   {% for key, path, name in [("about", "/office/edit", "About you"),
                              ("skills", "/office/edit/skills", "Skills and interests"),
                              ("contacts", "/office/edit/contacts", "Contact details")] %}

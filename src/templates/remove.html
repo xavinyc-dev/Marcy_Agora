@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Delete this {{ what }}?</h1>
 <p class="written quote">{{ text }}</p>
-<p>It will disappear from the board for everyone. This can't be undone.</p>
+<p>It will disappear from the Post Board for everyone. This can't be undone.</p>
 <form method="post" action="{{ action }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button>Delete {{ what }}</button>

@@ -3,7 +3,7 @@
 {% from "_post.html" import byline %}
 {% block title %}{% if errors %}Error: {% endif %}{{ post.title }}{% endblock %}
 {% block content %}
-<p><a href="/board">Back to the board</a></p>
+<p><a href="/board">Back to the Post Board</a></p>
 {{ summary(errors) }}
 {% if saved %}<p class="saved" role="status">{{ saved }}</p>{% endif %}
 <h1>{{ post.title }}</h1>
