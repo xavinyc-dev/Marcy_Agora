@@ -51,7 +51,7 @@ The main goal: fellows and Marcy staff can find each other, find help and start 
 
 ## Not in this version
 
-Study Rooms, door styles, private messages, live chat, video calls, avatars that walk around, image uploads other than a profile picture, email or phone notifications, editing posts after publishing, unlocks, leaderboards, a Slack integration beyond profile links, and staff tools beyond removing content.
+Study Rooms, door styles, private messages, live chat, video calls, avatars that walk around, image uploads other than a profile picture, email or phone notifications, editing replies, unlocks, leaderboards, a Slack integration beyond profile links, and staff tools beyond removing content.
 
 **What would make this a failure even if it works:** people outside The Marcy Lab School can get in, personal information is exposed, or it becomes a second Slack with nothing in it.
 
@@ -95,9 +95,32 @@ Every object means something. Decorating the office is how someone fills in thei
 - Replies are one level deep.
 - On a help request, the author can mark it solved and choose who helped from the people who replied. They cannot choose themselves. This is what raises the helper's count.
 - The author can also close a request without choosing a helper. Solved and closed requests take no new replies, move to a searchable **Archive**, and stay readable by everyone logged in.
-- Authors can delete their own posts and replies. Staff can remove any post or reply. Deleting asks first.
+- Authors can delete their own posts and replies. A post's author can also remove other people's replies on it. Staff can remove any post or reply. Deleting asks first, hides the row and records who removed it and when.
+- Authors can edit their post's title, body, topic and link, but not its type. The original date stays and an "Edited" date appears. Solved and closed requests can't be edited. Removing a reply or post never takes away a helper's credit (owner, December 31).
 - Titles hold 100 characters, posts 2,000 and replies 1,000. Longer text is refused and kept in the box, never cut.
 - Sending the same post or reply twice within a minute saves it once.
+
+## Names
+
+The header reads **Campus**, **My Office**, **Community Directory** and **Post Board**, and pages use the same names (owner, December 31). The mockup calls its elevator search "Directory"; settle that name in the campus phase.
+
+## Themes (planned, not built)
+
+Approved by the owner, December 31. Nothing here is built before the campus, and extra styles come after January 5.
+
+| Setting | Controls | Stored in | Default |
+|---|---|---|---|
+| Site style | How you see the campus and pages | `users.site_theme` | Modern / Futuristic |
+| Office style | A room's architecture | `users.office_theme` | Modern / Futuristic |
+| Office atmosphere | Window view and lighting, chosen by the owner | `users.office_atmosphere` | City dusk |
+
+- Inside someone's office the owner's style and atmosphere apply to the room. The header, forms and pop-up notes keep the viewer's site style. Visiting never changes a saved preference.
+- The atmospheres are the mockup's room themes: City dusk, Golden hour, Daylight, Forest, Harbor and Terracotta.
+- Candidate styles: Modern / Futuristic (the approved mockup, and the default), Classic (wood and warm brass), Minimalist, Art Deco, Industrial. Build in that order.
+- One set of pages. A theme is a set of CSS variables plus its own artwork. No artwork is copied in without known usage rights.
+- The server refuses unknown values when saving and shows the default for a missing or unknown stored value.
+- Choosing individual walls, floors and furniture comes later than whole styles.
+- Animation respects reduced motion, and every style keeps readable contrast.
 
 ## If we're ahead
 

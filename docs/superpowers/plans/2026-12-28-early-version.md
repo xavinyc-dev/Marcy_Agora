@@ -164,6 +164,12 @@
 - [ ] **Step 4:** Run `pytest -v`. Expected: all PASS.
 - [ ] **Step 5:** Commit: `Add post board and replies`.
 
+### Task 3b: Feedback on the board (approved December 31)
+
+Consistent names in the header and headings; filters folded into a "Filter posts" section with larger posts and previews; post authors remove replies on their posts (`deleted_by`, `deleted_at`); authors edit their posts (`posts.update_post`, `edited_at`, `GET`/`POST /posts/{post_id}/edit`). One commit each, then review.
+
+For Task 4: `posts.Closed` and the `closed_at` check for editing already exist.
+
 ### Task 4: Solved requests, the archive and the helped count
 
 **Files:** Create `tests/test_helped.py`. Modify `src/posts.py`, `src/main.py`, `src/templates/{post,board,office}.html`.
