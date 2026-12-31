@@ -2,5 +2,6 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
+{% if message %}<p>{{ message }}</p>{% endif %}
 <p><a href="/">Back to the start</a></p>
 {% endblock %}

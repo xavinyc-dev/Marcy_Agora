@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -26,9 +28,23 @@ def conn(settings):
     connection.close()
 
 
+class FormClient(TestClient):
+    """Posts forms as a browser does: with the token from the page."""
+
+    def post(self, url, data=None, **more):
+        data = dict(data or {})
+        data.setdefault("csrf_token", self.token())
+        return super().post(url, data=data, **more)
+
+    def token(self) -> str:
+        found = re.search(r'name="csrf_token" value="([^"]+)"',
+                          self.get("/login").text)
+        return found[1] if found else ""
+
+
 @pytest.fixture
 def client(settings):
-    return TestClient(create_app(settings), follow_redirects=False)
+    return FormClient(create_app(settings), follow_redirects=False)
 
 
 @pytest.fixture

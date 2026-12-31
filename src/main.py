@@ -11,7 +11,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from src import auth, db
+from src import auth, csrf, db
 from src.config import COHORTS, Settings, load_settings
 
 HERE = Path(__file__).parent
@@ -43,6 +43,7 @@ def current_user(request: Request,
 
 
 def page(request: Request, name: str, status: int = 200, **values):
+    values["csrf_token"] = csrf.token(request)
     return templates.TemplateResponse(request, name, values, status_code=status)
 
 
@@ -58,7 +59,8 @@ def create_app(settings: Settings) -> FastAPI:
     conn.close()
 
     # No automatic API pages: everything except login and sign-up needs login.
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None,
+                  dependencies=[Depends(csrf.check)])
     app.state.settings = settings
     app.add_middleware(SessionMiddleware, secret_key=settings.secret_key,
                        same_site="lax")
@@ -69,7 +71,9 @@ def create_app(settings: Settings) -> FastAPI:
         if error.status_code == 303:
             return RedirectResponse(error.headers["Location"], status_code=303)
         title = "Page not found" if error.status_code == 404 else "Something went wrong"
-        return page(request, "error.html", error.status_code, title=title)
+        message = error.detail if error.status_code == 403 else ""
+        return page(request, "error.html", error.status_code,
+                    title=title, message=message)
 
     def signup_page(request, status=200, error="", **typed):
         return page(request, "signup.html", status,

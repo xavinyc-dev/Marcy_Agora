@@ -13,7 +13,10 @@
   <header>
     <span class="brand">Marcy Agora</span>
     {% if user %}
-    <form method="post" action="/logout"><button class="quiet">Log out</button></form>
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="quiet">Log out</button>
+    </form>
     {% endif %}
   </header>
   <main>
