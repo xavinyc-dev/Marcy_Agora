@@ -167,7 +167,7 @@ Edge cases noted for later:
 - There is no filter for offensive words. Skipped for the demo; reconsider with real users.
 - Accounts made before a rule was added aren't rechecked.
 - The common-password list is short, so some guessable passwords pass. Scripts without capital letters can't meet the capital rule alone.
-- Under consideration: replace shared invite codes with a one-time link for each person's email, sent by staff. It needs hosting and Marcy's permission to use the email list.
+- Idea for after January 5: replace shared invite codes with a one-time link for each person's email, sent by staff. It needs hosting and Marcy's permission to use the email list.
 - A few real names are refused: those needing an invisible joiner (some Persian and Sinhala names) or unusual punctuation, such as a middle dot or a special hyphen.
 - Lookalike letters from other alphabets, heavily stacked accents and words like "Staff" in a name are still accepted. Stacked accents could overflow nameplates in the hallway.
 - The name rules don't apply to the alumni cohort, which can still be invisible or misleading.
