@@ -188,6 +188,8 @@
 
 ### Task 5: Try it out
 
+**Before the fresh-clone check (owner, December 31):** replace `httpx` with a pinned `httpx2` in `requirements.txt`, after confirming the package's publisher and getting the owner's approval. Update the package list in Global Constraints, then run `pytest`. Why: Starlette isn't pinned, so a later version could drop `httpx` support and break the tests.
+
 **Files:** Create `src/seed.py`, `tests/test_seed.py`. Modify `README.md` (How to Run only), `src/static/style.css`.
 
 **Interfaces, produces:** `seed.seed(conn, settings) -> None`, run with `python -m src.seed`
