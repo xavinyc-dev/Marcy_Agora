@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_fields.html" import summary, field %}
+{% from "_post.html" import byline %}
+{% block title %}{% if errors %}Error: {% endif %}{{ post.title }}{% endblock %}
+{% block content %}
+<p><a href="/board">Back to the board</a></p>
+{{ summary(errors) }}
+{% if saved %}<p class="saved" role="status">{{ saved }}</p>{% endif %}
+<h1>{{ post.title }}</h1>
+<p class="kind">{{ post.type }} · {{ post.topic }}</p>
+{{ byline(post) }}
+<p class="written">{{ post.body }}</p>
+{% if post.link %}
+<p><a href="{{ post.link }}" target="_blank" rel="noopener noreferrer">Visit link <span class="site">({{ post.site }})</span><span class="hidden-text"> (opens in a new tab)</span></a></p>
+{% endif %}
+{% if post.author_id == user.id or user.role == "staff" %}
+<p><a href="/posts/{{ post.id }}/delete">Delete post</a></p>
+{% endif %}
+
+<section>
+  <h2>Replies</h2>
+  {% if post.replies %}
+  <ul class="entries">
+    {% for reply in post.replies %}
+    <li id="reply-{{ reply.id }}">
+      {{ byline(reply) }}
+      <p class="written">{{ reply.body }}</p>
+      {% if reply.author_id == user.id or user.role == "staff" %}
+      <p><a href="/replies/{{ reply.id }}/delete">Delete reply<span class="hidden-text"> by {{ reply.first_name }} {{ reply.last_name }}</span></a></p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No replies yet.</p>
+  {% endif %}
+
+  <form method="post" action="/posts/{{ post.id }}/replies">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ field("body", "Your reply", typed, errors, "Up to " ~ limits.MAX_REPLY ~ " characters.", rows=4) }}
+    <button>Send reply</button>
+  </form>
+</section>
+{% endblock %}

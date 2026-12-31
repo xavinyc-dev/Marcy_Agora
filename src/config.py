@@ -9,6 +9,11 @@ COHORTS = ["Allagi", "Telos", "Artemis"]
 # What each cohort studies: software engineering or data analytics.
 TRACKS = {"Allagi": "SWE", "Telos": "SWE", "Artemis": "DA"}
 
+# The database's CHECK rules in db.py list these too.
+POST_TYPES = ("Ask for help", "Share work", "Share a resource", "Social")
+TOPICS = ("Coding", "Data", "Mock interviews", "Career", "Projects",
+          "Life and interests", "Other")
+
 
 @dataclass
 class Settings:

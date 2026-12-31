@@ -1,0 +1,8 @@
+{# Who wrote a post or reply, and when. #}
+{% macro byline(item) %}
+<p class="kind">
+  <a href="/office/{{ item.author_id }}">{{ item.first_name }} {{ item.last_name }}</a>
+  · {{ role_title(item.role, item.cohort) }}{% if item.cohort %} · {{ item.cohort }}{% endif %}
+  · {{ item.created_at|day }}
+</p>
+{% endmacro %}

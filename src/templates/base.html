@@ -16,6 +16,7 @@
     <nav aria-label="Main">
       <a href="/office/{{ user.id }}">My office</a>
       <a href="/people">People</a>
+      <a href="/board">Board</a>
     </nav>
     <form method="post" action="/logout">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

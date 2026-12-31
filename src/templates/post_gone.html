@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Error: Post deleted{% endblock %}
+{% block content %}
+<h1>Your reply wasn't sent</h1>
+<p>The post was deleted while you were writing. Copy your reply if you want to keep it.</p>
+<label for="kept">Your reply</label>
+<textarea id="kept" rows="8" readonly>
+{{ typed }}</textarea>
+<p><a href="/board">Back to the board</a></p>
+{% endblock %}

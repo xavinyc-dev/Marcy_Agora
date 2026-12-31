@@ -8,7 +8,7 @@ import sqlite3
 
 import pytest
 
-from src import auth, config, db
+from src import posts, auth, config, db
 
 
 # ----------------------------------------------------------------------
@@ -637,6 +637,15 @@ def test_sign_up_works_after_the_change(old_conn, settings):
     """New accounts can be created in a changed database."""
     db.init(old_conn)
     assert sign_up(old_conn, settings, email="new@example.com") == 4
+
+
+def test_an_old_account_can_post_after_the_change(old_conn):
+    """The new board tables work on a database that already has people."""
+    db.init(old_conn)
+    post = posts.create_post(old_conn, 1, type="Social", title="Hi",
+                             body="Hello", topic="Other", link="")
+    posts.add_reply(old_conn, post, 2, "Welcome")
+    assert posts.get_post(old_conn, post)["replies"][0]["body"] == "Welcome"
 
 
 def test_failed_change_leaves_old_table(old_conn):

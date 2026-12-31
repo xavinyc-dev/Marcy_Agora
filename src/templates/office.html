@@ -52,4 +52,18 @@
   <p>{{ person.first_name }} hasn't added any skills or interests yet.</p>
   {% endif %}
 </section>
+
+{% if recent %}
+<section>
+  <h2>Recent posts</h2>
+  <ul class="entries">
+    {% for post in recent %}
+    <li>
+      <h3><a href="/posts/{{ post.id }}">{{ post.title }}</a></h3>
+      <p class="kind">{{ post.type }} · {{ post.topic }} · {{ post.created_at|day }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endblock %}

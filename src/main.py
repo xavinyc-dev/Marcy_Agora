@@ -2,73 +2,32 @@
 
 import sqlite3
 import time
-from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Path as InPath, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from src import auth, csrf, db, offices
+from src import auth, csrf, db, offices, posts
+from src.board_pages import add_board_routes
 from src.config import COHORTS, Settings, load_settings
-
-HERE = Path(__file__).parent
-templates = Jinja2Templates(directory=HERE / "templates")  # escapes user text
-templates.env.globals["role_title"] = offices.role_title
+from src.web import (HERE, LARGEST_ID, current_user, form_text, get_conn,
+                     not_found, page)
 
 BLOCKED = "Too many wrong tries. Please wait 15 minutes and try again."
 CUSTOM = range(1, offices.MAX_CUSTOM + 1)
-LARGEST_ID = 2**63 - 1  # the biggest number SQLite can hold
 # After a save, the next page shows one of these (never text from the address).
 SAVED = {"profile": "Profile saved.", "added": "Added to your office.",
          "item": "Changes saved.", "deleted": "Deleted.",
          "contacts": "Contact details saved."}
 
 
-def get_conn(request: Request):
-    """One database connection per request, closed afterwards."""
-    conn = db.connect(request.app.state.settings.db_path)
-    try:
-        yield conn
-    finally:
-        conn.close()
-
-
-def current_user(request: Request,
-                 conn: sqlite3.Connection = Depends(get_conn)) -> sqlite3.Row:
-    """The logged-in person. Anyone else is sent to the login page."""
-    user = conn.execute(
-        "SELECT id, first_name, last_name, role, cohort FROM users "
-        "WHERE id = ?",
-        (request.session.get("user_id"),),
-    ).fetchone()
-    if user is None:
-        raise HTTPException(status_code=303, headers={"Location": "/login"})
-    return user
-
-
-def page(request: Request, name: str, status: int = 200, **values):
-    values["csrf_token"] = csrf.token(request)
-    return templates.TemplateResponse(request, name, values, status_code=status)
-
-
 def start_session(request: Request, user_id: int) -> RedirectResponse:
     request.session.clear()
     request.session["user_id"] = user_id  # the cookie is signed
     return RedirectResponse("/", status_code=303)
-
-
-async def form_text(request: Request) -> dict[str, str]:
-    """What was typed into the form, exactly as sent."""
-    form = await request.form()
-    return {name: value for name, value in form.items() if isinstance(value, str)}
-
-
-def not_found():
-    return HTTPException(status_code=404)
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -169,6 +128,7 @@ def create_app(settings: Settings) -> FastAPI:
         return page(request, "home.html", user=user)
 
     add_office_routes(app)
+    add_board_routes(app)
     return app
 
 
@@ -348,7 +308,9 @@ def add_office_routes(app: FastAPI) -> None:
         office = offices.get_office(conn, user_id)
         if office is None:
             raise not_found()
-        return page(request, "office.html", user=user, office=office)
+        recent = posts.list_posts(conn, user["id"], author_id=user_id, limit=5)
+        return page(request, "office.html", user=user, office=office,
+                    recent=recent)
 
 
 def create_default_app() -> FastAPI:

@@ -228,7 +228,7 @@ def test_cannot_touch_someone_elses_item(conn, ana, ben):
     assert items(conn, ana)[0]["label"] == "Python"
 
 
-def run_during_insert(settings, first, second):
+def run_during_insert(settings, first, second, table="office_items"):
     """Run `second` on another connection just as `first` is about to save."""
     errors = []
 
@@ -245,7 +245,7 @@ def run_during_insert(settings, first, second):
     mine = db.connect(settings.db_path)
 
     def pause(statement):
-        if statement.startswith("INSERT INTO office_items") and not thread.ident:
+        if statement.startswith(f"INSERT INTO {table}") and not thread.ident:
             thread.start()
             thread.join(0.5)  # long enough to finish, unless it has to wait
 

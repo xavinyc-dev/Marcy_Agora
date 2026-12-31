@@ -54,6 +54,8 @@
 | `src/cleaning.py` | Tidying typed text (added December 31) |
 | `src/csrf.py` | Stops other sites sending forms (added December 31) |
 | `src/posts.py` | Posts, replies, solving, helped count |
+| `src/board_pages.py` | The Post Board's routes (added December 31) |
+| `src/web.py` | What every route uses: database, logged-in user, templates (added December 31) |
 | `src/main.py` | Starts the app and connects the pages |
 | `src/seed.py` | Made-up people and posts |
 | `src/templates/`, `src/static/style.css` | Pages and styling |
@@ -145,8 +147,8 @@
 - `posts.create_post(conn, author_id, *, type, title, body, topic, link="") -> int`
 - `posts.list_posts(conn, viewer_id, *, type="", topic="", other_cohorts=False, author_id=None, archived=False, search="") -> list[dict]`, newest first, with author name, role and cohort
 - `posts.get_post(conn, post_id) -> dict | None` (includes `replies`)
-- `posts.add_reply(conn, post_id, author_id, body) -> int`
-- `posts.delete_post(conn, post_id, user_id) -> bool`; `posts.delete_reply(conn, reply_id, user_id) -> bool` (true for the author or staff)
+- `posts.add_reply(conn, post_id, author_id, body) -> int` (raises `posts.Gone` for a missing or deleted post, `cleaning.Invalid`, a `ValueError`, for bad text)
+- `posts.delete_post(conn, post_id, user_id) -> bool`; `posts.delete_reply(conn, reply_id, user_id) -> int | None` (the post's id). Both work for the author or staff only, and removing twice is harmless.
 
 - [ ] **Step 1:** Write failing tests:
   - `test_post_shows_author_and_cohort`: the board page contains both
@@ -156,9 +158,9 @@
   - `test_html_is_escaped`: title `<script>x</script>` appears as `&lt;script&gt;`
   - `test_cannot_delete_someone_elses_post` and `test_cannot_delete_someone_elses_reply`: return `False`, content remains
   - `test_staff_can_remove_anything`: a staff member deletes a fellow's post and a fellow's reply
-  - `test_cannot_reply_to_deleted_post`: raises `ValueError`
+  - `test_cannot_reply_to_deleted_post`: raises `posts.Gone`
 - [ ] **Step 2:** Run `pytest tests/test_posts.py -v`. Expected: FAIL.
-- [ ] **Step 3:** Implement, with routes `GET /board`, `GET /board/new`, `POST /board`, `GET /posts/{post_id}`, `POST /posts/{post_id}/replies`, `POST /posts/{post_id}/delete`, `POST /replies/{reply_id}/delete`. Hide the other-cohorts filter for staff. Show the owner's recent posts on their office.
+- [ ] **Step 3:** Implement, with routes `GET /board`, `GET /board/new`, `POST /board`, `GET /posts/{post_id}`, `POST /posts/{post_id}/replies`, `POST /posts/{post_id}/delete`, `POST /replies/{reply_id}/delete`, plus `GET` on both delete addresses for an "are you sure?" page. Limits: title 100, post 2000, reply 1000 characters. The same post or reply sent again within 60 seconds is saved once. Hide the other-cohorts filter for staff. Show the owner's recent posts on their office.
 - [ ] **Step 4:** Run `pytest -v`. Expected: all PASS.
 - [ ] **Step 5:** Commit: `Add post board and replies`.
 

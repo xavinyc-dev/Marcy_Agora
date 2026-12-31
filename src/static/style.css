@@ -91,3 +91,13 @@ header form { margin-left: auto; } /* stays right, even when it wraps */
 /* Delete is plain underlined text at the far end, away from Edit. */
 .actions .delete { margin-left: auto; }
 .site { color: #555; font-size: 0.875rem; }
+nav a, main p > a, h3 > a { display: inline-flex; align-items: center; gap: 0.25em; min-height: 44px; }
+.action {
+  padding: 0 1rem; border: 1px solid #161717; border-radius: 4px;
+  background: #161717; color: #fff; text-decoration: none;
+}
+.filters { padding: 0 0.75rem 0.75rem; border: 1px solid #ccc; border-radius: 4px; }
+.filters .choice { margin-top: 0.75rem; }
+.filters .clear { display: inline-flex; align-items: center; min-height: 44px; margin-left: 0.75rem; }
+.kind a { min-height: 0; }
+.quote { padding-left: 0.75rem; border-left: 3px solid #6b6b6b; }

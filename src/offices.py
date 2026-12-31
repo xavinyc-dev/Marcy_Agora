@@ -7,12 +7,13 @@ every query is limited to that id, so nobody can change another office.
 import re
 import sqlite3
 import unicodedata
-from contextlib import contextmanager
 from urllib.parse import unquote, urlsplit
 
 from src import auth
-from src.cleaning import INVISIBLE, one_line, paragraphs, same_thing_key
+from src.cleaning import (INVISIBLE, Invalid, one_line, paragraphs,
+                          same_thing_key, too_long)
 from src.config import TRACKS
+from src.db import one_step
 
 KINDS = ("can teach", "learning", "working on", "hobby or interest")
 MAX_ITEMS = 8
@@ -47,32 +48,6 @@ NOT_PROFILES = {"accounts", "explore", "features", "join", "login", "logout",
                 "signup", "stories"}
 
 
-class Invalid(ValueError):
-    """What was wrong, by form field, so each message can sit by its box."""
-
-    def __init__(self, errors: dict[str, str]):
-        super().__init__(" ".join(errors.values()))
-        self.errors = errors
-
-
-def _too_long(what: str, value: str, limit: int) -> str:
-    if len(value) <= limit:
-        return ""
-    return f"Your {what} is {len(value)} characters. The limit is {limit}."
-
-
-@contextmanager
-def _one_step(conn: sqlite3.Connection):
-    """Read and write with nobody else writing in between."""
-    conn.execute("BEGIN IMMEDIATE")  # other writers wait until we finish
-    try:
-        yield
-        conn.commit()
-    except BaseException:
-        conn.rollback()
-        raise
-
-
 # --- Profile ---
 
 def update_profile(conn: sqlite3.Connection, user_id: int, *, first_name: str,
@@ -87,7 +62,7 @@ def update_profile(conn: sqlite3.Connection, user_id: int, *, first_name: str,
         if not name:
             errors[field] = f"Please enter your {label}."
         elif name != old[field]:  # older names are only checked if changed
-            if problem := _too_long(label, name, auth.MAX_NAME):
+            if problem := too_long(label, name, auth.MAX_NAME):
                 errors[field] = problem
                 continue
             try:
@@ -96,9 +71,9 @@ def update_profile(conn: sqlite3.Connection, user_id: int, *, first_name: str,
                 errors[field] = str(error)
 
     intro, ask_me = paragraphs(intro), one_line(ask_me)
-    if problem := _too_long("introduction", intro, MAX_INTRO):
+    if problem := too_long("introduction", intro, MAX_INTRO):
         errors["intro"] = problem
-    if problem := _too_long('"Ask me about" line', ask_me, MAX_ASK_ME):
+    if problem := too_long('"Ask me about" line', ask_me, MAX_ASK_ME):
         errors["ask_me"] = problem
     if errors:
         raise Invalid(errors)
@@ -117,7 +92,7 @@ def clean_link(url: str, host: str = "") -> str:
     url = url.strip()
     if not url:
         return ""
-    if problem := _too_long("link", url, MAX_LINK):
+    if problem := too_long("link", url, MAX_LINK):
         raise ValueError(problem)
     if not url.lower().startswith(("http://", "https://")):
         raise ValueError("Start the link with https:// (or http://).")
@@ -146,7 +121,7 @@ def clean_link(url: str, host: str = "") -> str:
 
 def _clean_email(value: str) -> str:
     value = value.strip()
-    if problem := _too_long("email", value, auth.MAX_EMAIL):
+    if problem := too_long("email", value, auth.MAX_EMAIL):
         raise ValueError(problem)
     local, _, domain = value.partition("@")
     if (not local or "." not in domain or value.count("@") != 1
@@ -210,7 +185,7 @@ def _custom_name(name: str) -> str:
         raise ValueError("Give this contact a name, such as Discord.")
     if not _plain_letters(name):
         raise ValueError("The name needs at least one letter or number.")
-    if problem := _too_long("contact name", name, MAX_CUSTOM_NAME):
+    if problem := too_long("contact name", name, MAX_CUSTOM_NAME):
         raise ValueError(problem)
     if _plain_letters(name) in MAIN_CONTACTS:
         # Otherwise any address could be passed off as, say, LinkedIn.
@@ -228,7 +203,7 @@ def _custom_value(name: str, value: str) -> str:
         return _site_link(value, site) if site else clean_link(value)
     if not value:
         raise ValueError("Add a username or link, or clear the name.")
-    if problem := _too_long("username", value, MAX_USERNAME):
+    if problem := too_long("username", value, MAX_USERNAME):
         raise ValueError(problem)
     return value
 
@@ -293,7 +268,7 @@ def set_contacts(conn: sqlite3.Connection, user_id: int,
     if errors:
         raise Invalid(errors)
 
-    with _one_step(conn):
+    with one_step(conn):
         conn.execute("DELETE FROM contacts WHERE user_id = ?", (user_id,))
         conn.executemany(
             "INSERT INTO contacts "
@@ -335,9 +310,9 @@ def _clean_item(kind: str, label: str, note: str, link: str) -> dict:
             unicodedata.category(c)[0] in "LN" and c not in INVISIBLE
             for c in label):
         errors["label"] = "The name needs at least one letter or number."
-    elif problem := _too_long("name", label, MAX_LABEL):
+    elif problem := too_long("name", label, MAX_LABEL):
         errors["label"] = problem
-    if problem := _too_long("description", note, MAX_NOTE):
+    if problem := too_long("description", note, MAX_NOTE):
         errors["note"] = problem
     try:
         link = clean_link(link)
@@ -357,7 +332,7 @@ def add_item(conn: sqlite3.Connection, user_id: int, *, kind: str, label: str,
              note: str = "", link: str = "") -> int:
     item = _clean_item(kind, label, note, link)
     # Counting and saving are one step, so two quick clicks can't make nine.
-    with _one_step(conn):
+    with one_step(conn):
         count = conn.execute(
             "SELECT COUNT(*) FROM office_items WHERE user_id = ?",
             (user_id,)).fetchone()[0]
@@ -443,7 +418,7 @@ def role_title(role: str, cohort: str | None) -> str:
     return role.capitalize()
 
 
-def _cohort_key(cohort: str | None) -> str:
+def cohort_key(cohort: str | None) -> str:
     return " ".join((cohort or "").split()).casefold()
 
 
@@ -451,13 +426,13 @@ def list_people(conn: sqlite3.Connection, viewer_id: int) -> list[dict]:
     """Everyone else: other cohorts first, then by last name and first name."""
     mine = conn.execute("SELECT cohort FROM users WHERE id = ?",
                         (viewer_id,)).fetchone()
-    mine = _cohort_key(mine["cohort"] if mine else None)
+    mine = cohort_key(mine["cohort"] if mine else None)
     people = [dict(row) for row in conn.execute(
         "SELECT id, first_name, last_name, role, cohort, ask_me FROM users "
         "WHERE id != ?", (viewer_id,))]
 
     def order(person):
-        theirs = _cohort_key(person["cohort"])
+        theirs = cohort_key(person["cohort"])
         other = bool(mine and theirs and mine != theirs)
         return (not other, person["last_name"].casefold(),
                 person["first_name"].casefold())

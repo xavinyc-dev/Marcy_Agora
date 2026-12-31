@@ -1,6 +1,7 @@
 """The database: how to connect, and what tables exist."""
 
 import sqlite3
+from contextlib import contextmanager
 
 # Ways to reach someone: the main four, plus a few the person names.
 # Kept apart from SCHEMA because upgrading an old database needs them too.
@@ -51,6 +52,34 @@ CREATE TABLE IF NOT EXISTS office_items (
 """ + CONTACTS_TABLE + """;
 """ + CONTACTS_INDEX + """;
 
+-- Posts on the board. Deleted ones are hidden, not erased.
+CREATE TABLE IF NOT EXISTS posts (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    author_id  INTEGER NOT NULL REFERENCES users(id),
+    type       TEXT NOT NULL CHECK (type IN
+                   ('Ask for help', 'Share work', 'Share a resource', 'Social')),
+    title      TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    topic      TEXT NOT NULL CHECK (topic IN ('Coding', 'Data',
+                   'Mock interviews', 'Career', 'Projects',
+                   'Life and interests', 'Other')),
+    link       TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL,  -- seconds since 1970
+    deleted    INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1)),
+    closed_at  REAL,                              -- set when solved or closed
+    helper_id  INTEGER REFERENCES users(id)       -- who solved it
+);
+
+CREATE TABLE IF NOT EXISTS replies (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id    INTEGER NOT NULL REFERENCES posts(id),
+    author_id  INTEGER NOT NULL REFERENCES users(id),
+    body       TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    deleted    INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+);
+CREATE INDEX IF NOT EXISTS replies_by_post ON replies(post_id);
+
 CREATE TABLE IF NOT EXISTS failed_tries (
     key      TEXT NOT NULL,  -- 'login:<email>' or 'code:<network address>'
     tried_at REAL NOT NULL   -- seconds since 1970
@@ -65,6 +94,18 @@ def connect(path: str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row  # read columns by name: row["email"]
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+@contextmanager
+def one_step(conn: sqlite3.Connection):
+    """Read and write with nobody else writing in between."""
+    conn.execute("BEGIN IMMEDIATE")  # other writers wait until we finish
+    try:
+        yield
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
 
 
 def init(conn: sqlite3.Connection) -> None:

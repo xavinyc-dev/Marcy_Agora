@@ -56,3 +56,18 @@ def same_thing_key(text: str) -> str:
         c for c in text
         if unicodedata.category(c) != "Cf" and c not in INVISIBLE)
     return " ".join(text.split()).casefold()
+
+
+class Invalid(ValueError):
+    """What was wrong, by form field, so each message can sit by its box."""
+
+    def __init__(self, errors: dict[str, str]):
+        super().__init__(" ".join(errors.values()))
+        self.errors = errors
+
+
+def too_long(what: str, value: str, limit: int) -> str:
+    """A message if the text is over the limit, otherwise nothing."""
+    if len(value) <= limit:
+        return ""
+    return f"Your {what} is {len(value)} characters. The limit is {limit}."

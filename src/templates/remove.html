@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ what }}{% endblock %}
+{% block content %}
+<h1>Delete this {{ what }}?</h1>
+<p class="written quote">{{ text }}</p>
+<p>It will disappear from the board for everyone. This can't be undone.</p>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button>Delete {{ what }}</button>
+</form>
+<p><a href="{{ back }}">Keep it</a></p>
+{% endblock %}

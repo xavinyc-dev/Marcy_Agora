@@ -95,7 +95,9 @@ Every object means something. Decorating the office is how someone fills in thei
 - Replies are one level deep.
 - On a help request, the author can mark it solved and choose who helped from the people who replied. They cannot choose themselves. This is what raises the helper's count.
 - The author can also close a request without choosing a helper. Solved and closed requests take no new replies, move to a searchable **Archive**, and stay readable by everyone logged in.
-- Authors can delete their own posts and replies. Staff can remove any post or reply.
+- Authors can delete their own posts and replies. Staff can remove any post or reply. Deleting asks first.
+- Titles hold 100 characters, posts 2,000 and replies 1,000. Longer text is refused and kept in the box, never cut.
+- Sending the same post or reply twice within a minute saves it once.
 
 ## If we're ahead
 
