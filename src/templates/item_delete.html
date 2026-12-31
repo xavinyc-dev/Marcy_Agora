@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ item.label }}{% endblock %}
+{% block content %}
+<h1>Delete "{{ item.label }}"?</h1>
+<p>This removes it and its description from your office. It can't be undone.</p>
+<form method="post" action="/office/items/{{ item.id }}/delete">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button>Delete {{ item.label }}</button>
+</form>
+<p><a href="/office/edit/skills">Keep it</a></p>
+{% endblock %}

@@ -12,10 +12,10 @@
   <input id="code" name="code" autocomplete="off" required>
 
   <label for="first_name">First name</label>
-  <input id="first_name" name="first_name" autocomplete="given-name" value="{{ typed.first_name }}" maxlength="40" required>
+  <input id="first_name" name="first_name" autocomplete="given-name" value="{{ typed.first_name }}" required>
 
   <label for="last_name">Last name</label>
-  <input id="last_name" name="last_name" autocomplete="family-name" value="{{ typed.last_name }}" maxlength="40" required>
+  <input id="last_name" name="last_name" autocomplete="family-name" value="{{ typed.last_name }}" required>
 
   <label for="email">Email</label>
   <input id="email" name="email" type="email" autocomplete="email" value="{{ typed.email }}" maxlength="254" required>
@@ -33,7 +33,7 @@
   </select>
 
   <label for="alumni_cohort">Cohort (alumni)</label>
-  <input id="alumni_cohort" name="alumni_cohort" value="{{ typed.alumni_cohort }}" maxlength="40" aria-describedby="cohort-help">
+  <input id="alumni_cohort" name="alumni_cohort" value="{{ typed.alumni_cohort }}" aria-describedby="cohort-help">
   <p class="help" id="cohort-help">Staff can leave both cohort boxes empty.</p>
 
   <button>Create account</button>

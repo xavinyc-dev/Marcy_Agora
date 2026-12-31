@@ -1,0 +1,45 @@
+{# Form pieces shared by the office pages. #}
+{% macro summary(errors) %}
+{% if errors %}
+<div class="error" role="alert">
+  <p>Nothing was saved. Please fix this and try again:</p>
+  <ul>
+    {% for field, message in errors.items() %}
+    <li><a href="#{{ field }}">{{ message }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endmacro %}
+
+{# No maxlength here: browsers cut pasted text short without saying. #}
+{% macro field(name, label, value, errors, help="", rows=0, autocomplete="off") %}
+<label for="{{ name }}">{{ label }}</label>
+{% set described = (name ~ "-help " if help else "") ~ (name ~ "-error" if errors[name] else "") %}
+{% if rows %}
+<textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}"
+  {% if described %}aria-describedby="{{ described }}"{% endif %}
+  {% if errors[name] %}aria-invalid="true"{% endif %}>
+{{ value }}</textarea>
+{% else %}
+<input id="{{ name }}" name="{{ name }}" value="{{ value }}" autocomplete="{{ autocomplete }}"
+  {% if described %}aria-describedby="{{ described }}"{% endif %}
+  {% if errors[name] %}aria-invalid="true"{% endif %}>
+{% endif %}
+{% if help %}<p class="help" id="{{ name }}-help">{{ help }}</p>{% endif %}
+{% if errors[name] %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}
+{% endmacro %}
+
+{% macro item_fields(item, errors, kinds, limits) %}
+{{ field("label", "Name", item.label, errors, "A skill or interest. Up to " ~ limits.MAX_LABEL ~ " characters.") }}
+<label for="kind">Category</label>
+<select id="kind" name="kind"
+  {% if errors.kind %}aria-invalid="true" aria-describedby="kind-error"{% endif %}>
+  {% for kind in kinds %}
+  <option value="{{ kind }}" {% if item.kind == kind %}selected{% endif %}>{{ kind|capitalize }}</option>
+  {% endfor %}
+</select>
+{% if errors.kind %}<p class="field-error" id="kind-error">{{ errors.kind }}</p>{% endif %}
+{{ field("note", "Description (optional)", item.note, errors, "Up to " ~ limits.MAX_NOTE ~ " characters.", rows=4) }}
+{{ field("link", "Link (optional)", item.link, errors, "Starts with https://. Up to " ~ limits.MAX_LINK ~ " characters.") }}
+{% endmacro %}

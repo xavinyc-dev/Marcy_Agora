@@ -647,3 +647,11 @@ def test_failed_change_leaves_old_table(old_conn):
         db.init(old_conn)
     columns = users(old_conn)[0].keys()
     assert "name" in columns and "first_name" not in columns
+
+
+def test_signup_boxes_never_cut_text_short(client):
+    """The server explains a too-long name; the browser must not trim it."""
+    page = client.get("/signup").text
+    for name in ("first_name", "last_name", "alumni_cohort"):
+        box = page.split(f'name="{name}"')[1].split(">")[0]
+        assert "maxlength" not in box

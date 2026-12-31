@@ -15,6 +15,32 @@ CREATE TABLE IF NOT EXISTS users (
     ask_me        TEXT NOT NULL DEFAULT ''
 );
 
+-- Skills and interests. The same person can't list the same name twice.
+CREATE TABLE IF NOT EXISTS office_items (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind      TEXT NOT NULL CHECK (kind IN
+                  ('can teach', 'learning', 'working on', 'hobby or interest')),
+    label     TEXT NOT NULL,  -- as the person typed it
+    label_key TEXT NOT NULL,  -- for spotting duplicates: "Python" = "python"
+    note      TEXT NOT NULL DEFAULT '',
+    link      TEXT NOT NULL DEFAULT '',
+    UNIQUE (user_id, label_key)
+);
+
+-- Ways to reach someone, one row per platform.
+CREATE TABLE IF NOT EXISTS contacts (
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    platform TEXT NOT NULL CHECK (platform IN ('email', 'linkedin', 'github',
+                 'slack', 'discord', 'instagram', 'steam', 'other')),
+    value    TEXT NOT NULL,
+    is_main  INTEGER NOT NULL DEFAULT 0 CHECK (is_main IN (0, 1)),
+    PRIMARY KEY (user_id, platform)
+);
+-- At most one preferred contact per person.
+CREATE UNIQUE INDEX IF NOT EXISTS one_main_contact
+    ON contacts(user_id) WHERE is_main = 1;
+
 CREATE TABLE IF NOT EXISTS failed_tries (
     key      TEXT NOT NULL,  -- 'login:<email>' or 'code:<network address>'
     tried_at REAL NOT NULL   -- seconds since 1970

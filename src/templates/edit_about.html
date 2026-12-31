@@ -1,0 +1,14 @@
+{% extends "edit_base.html" %}
+{% from "_fields.html" import field %}
+{% block section_title %}About you{% endblock %}
+{% block form %}
+  <h2>About you</h2>
+  <form method="post" action="/office/edit">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ field("first_name", "First name", typed.first_name, errors, autocomplete="given-name") }}
+    {{ field("last_name", "Last name", typed.last_name, errors, autocomplete="family-name") }}
+    {{ field("intro", "Introduction (optional)", typed.intro, errors, "Up to " ~ limits.MAX_INTRO ~ " characters.", rows=5) }}
+    {{ field("ask_me", "Ask me about... (optional)", typed.ask_me, errors, "One thing people can start a conversation with. Up to " ~ limits.MAX_ASK_ME ~ " characters.") }}
+    <button>Save profile</button>
+  </form>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "edit_base.html" %}
+{% from "_fields.html" import field %}
+{% block section_title %}Contact details{% endblock %}
+{% block form %}
+  <h2>Contact details</h2>
+  <p>All optional. Add an email here only if you want others to see it. Your login email stays private.</p>
+  <form method="post" action="/office/contacts">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% for platform, name in platforms.items() %}
+    {% set help = "Your username." if platform == "discord" else
+                  "Any email you want to share." if platform == "email" else
+                  "A full link starting with https://" %}
+    {{ field(platform, name, typed[platform], errors, help) }}
+    {% endfor %}
+    <fieldset id="main" tabindex="-1" {% if errors.main %}aria-describedby="main-error"{% endif %}>
+      <legend>Best way to reach you</legend>
+      <label class="choice"><input type="radio" name="main" value="" {% if not typed.main %}checked{% endif %}> No preference</label>
+      {% for platform, name in platforms.items() %}
+      <label class="choice"><input type="radio" name="main" value="{{ platform }}" {% if typed.main == platform %}checked{% endif %}> {{ name }}</label>
+      {% endfor %}
+    </fieldset>
+    {% if errors.main %}<p class="field-error" id="main-error">{{ errors.main }}</p>{% endif %}
+    <button>Save contact details</button>
+  </form>
+{% endblock %}

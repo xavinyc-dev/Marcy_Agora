@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% set person = office.user %}
+{% set mine = person.id == user.id %}
+{% block title %}{{ person.first_name }} {{ person.last_name }}{% endblock %}
+{% block content %}
+<h1>{{ person.first_name }} {{ person.last_name }}</h1>
+<p class="kind">{{ person.role|capitalize }}{% if person.cohort %} · {{ person.cohort }}{% endif %}</p>
+{% if mine %}<p><a href="/office/edit">Edit my office</a></p>{% endif %}
+
+{% if person.ask_me %}
+<p class="ask"><strong>Ask me about</strong> {{ person.ask_me }}</p>
+{% endif %}
+{% if person.intro %}<p class="written">{{ person.intro }}</p>{% endif %}
+
+{% if office.contacts %}
+<section>
+  <h2>Contact</h2>
+  <dl>
+    {% for contact in office.contacts %}
+    <dt>{{ platforms[contact.platform] }}{% if contact.is_main %} <span class="preferred">Preferred</span>{% endif %}</dt>
+    <dd>
+      {% if contact.platform == "discord" %}{{ contact.value }}
+      {% elif contact.platform == "email" %}<a href="mailto:{{ contact.value }}">{{ contact.value }}</a>
+      {% else %}<a href="{{ contact.value }}" rel="noopener noreferrer">{{ contact.value }}</a>{% endif %}
+    </dd>
+    {% endfor %}
+  </dl>
+</section>
+{% endif %}
+
+<section>
+  <h2>Skills and interests</h2>
+  {% if office["items"] %}
+  <ul class="entries">
+    {% for entry in office["items"] %}
+    <li>
+      <h3>{{ entry.label }}</h3>
+      <p class="kind">{{ entry.kind|capitalize }}</p>
+      {% if entry.note %}<p class="written">{{ entry.note }}</p>{% endif %}
+      {% if entry.link %}<p><a href="{{ entry.link }}" rel="noopener noreferrer">{{ entry.link }}</a></p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif mine %}
+  <p>Nothing here yet. <a href="/office/edit/skills">Add something people can ask you about.</a></p>
+  {% else %}
+  <p>{{ person.first_name }} hasn't added any skills or interests yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

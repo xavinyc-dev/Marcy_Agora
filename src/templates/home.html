@@ -6,4 +6,6 @@
   <dt>Role</dt><dd>{{ user.role|capitalize }}</dd>
   {% if user.cohort %}<dt>Cohort</dt><dd>{{ user.cohort }}</dd>{% endif %}
 </dl>
+<p><a href="/office/{{ user.id }}">Go to my office</a></p>
+<p><a href="/people">Meet people</a></p>
 {% endblock %}

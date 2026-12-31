@@ -11,8 +11,12 @@
 </head>
 <body>
   <header>
-    <span class="brand">Marcy Agora</span>
+    <a class="brand" href="/">Marcy Agora</a>
     {% if user %}
+    <nav aria-label="Main">
+      <a href="/office/{{ user.id }}">My office</a>
+      <a href="/people">People</a>
+    </nav>
     <form method="post" action="/logout">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="quiet">Log out</button>

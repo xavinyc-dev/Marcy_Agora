@@ -51,6 +51,8 @@
 | `src/db.py` | Tables and connection |
 | `src/auth.py` | Sign-up, login, passwords |
 | `src/offices.py` | Profile details, contact links and skills |
+| `src/cleaning.py` | Tidying typed text (added December 31) |
+| `src/csrf.py` | Stops other sites sending forms (added December 31) |
 | `src/posts.py` | Posts, replies, solving, helped count |
 | `src/main.py` | Starts the app and connects the pages |
 | `src/seed.py` | Made-up people and posts |
@@ -125,6 +127,8 @@
 - [ ] **Step 3:** Implement, with routes `GET /people`, `GET /office/{user_id}`, `GET/POST /office/edit`, `POST /office/items`, `POST /office/items/{item_id}/delete`. Edit routes always use the logged-in user's id, never one from the form.
 - [ ] **Step 4:** Run `pytest -v`. Expected: all PASS.
 - [ ] **Step 5:** Commit: `Add simple offices`.
+
+**Approved additions (owner, December 31).** New forms, including Task 3's, must carry the token from `src/csrf.py`. Entries can be edited (`offices.update_item`, `get_item`, `GET /office/items/{item_id}/edit`, `POST /office/items/{item_id}`), deleting asks first, contacts save through `POST /office/contacts`, each form has its own page (`/office/edit`, `/office/edit/skills`, `/office/edit/contacts`) so saving one can't lose typing in another, (templates `edit_base`, `edit_about`, `edit_skills` and `edit_contacts`, replacing `office_edit`), and each person lists a name once. Limits: introduction 300, "Ask me about" 120, name 40, description 300, link 200, Discord 40. Over-long text is refused and shown again, never cut. The 8-entry limit and duplicate rule hold under simultaneous saves. Edited names keep their capitals.
 
 ### Task 3: Post Board
 

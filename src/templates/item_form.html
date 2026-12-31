@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_fields.html" import summary, item_fields %}
+{% block title %}{% if errors %}Error: {% endif %}Edit skill or interest{% endblock %}
+{% block content %}
+<h1>Edit skill or interest</h1>
+{{ summary(errors) }}
+<form method="post" action="/office/items/{{ item_id }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ item_fields(item, errors, kinds, limits) }}
+  <button>Save changes</button>
+</form>
+<p><a href="/office/edit/skills">Cancel</a></p>
+{% endblock %}

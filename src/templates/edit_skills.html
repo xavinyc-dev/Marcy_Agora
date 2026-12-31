@@ -1,0 +1,34 @@
+{% extends "edit_base.html" %}
+{% from "_fields.html" import item_fields %}
+{% block section_title %}Skills and interests{% endblock %}
+{% block form %}
+  <h2>Skills and interests</h2>
+  <p>{{ office["items"]|length }} of {{ max_items }} used.</p>
+  {% if office["items"] %}
+  <ul class="entries">
+    {% for entry in office["items"] %}
+    <li>
+      <strong>{{ entry.label }}</strong> <span class="kind">{{ entry.kind|capitalize }}</span>
+      <span class="actions">
+        <a href="/office/items/{{ entry.id }}/edit">Edit<span class="hidden-text"> {{ entry.label }}</span></a>
+        <a href="/office/items/{{ entry.id }}/delete">Delete<span class="hidden-text"> {{ entry.label }}</span></a>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Nothing here yet. Add something people can ask you about.</p>
+  {% endif %}
+
+  {% if office["items"]|length >= max_items %}
+  <p>You've used all {{ max_items }}. Delete one to add another.</p>
+  {% endif %}
+  {% if office["items"]|length < max_items or refused %}
+  <h3>Add a skill or interest</h3>
+  <form method="post" action="/office/items">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ item_fields(typed, errors, kinds, limits) }}
+    <button>Add skill or interest</button>
+  </form>
+  {% endif %}
+{% endblock %}

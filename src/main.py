@@ -4,20 +4,26 @@ import sqlite3
 import time
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi import Depends, FastAPI, Form, HTTPException, Path as InPath, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from src import auth, csrf, db
+from src import auth, csrf, db, offices
 from src.config import COHORTS, Settings, load_settings
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")  # escapes user text
 
 BLOCKED = "Too many wrong tries. Please wait 15 minutes and try again."
+LARGEST_ID = 2**63 - 1  # the biggest number SQLite can hold
+# After a save, the next page shows one of these (never text from the address).
+SAVED = {"profile": "Profile saved.", "added": "Added to your office.",
+         "item": "Changes saved.", "deleted": "Deleted.",
+         "contacts": "Contact details saved."}
 
 
 def get_conn(request: Request):
@@ -49,8 +55,18 @@ def page(request: Request, name: str, status: int = 200, **values):
 
 def start_session(request: Request, user_id: int) -> RedirectResponse:
     request.session.clear()
-    request.session["user_id"] = user_id  # the cookie holds only this, signed
+    request.session["user_id"] = user_id  # the cookie is signed
     return RedirectResponse("/", status_code=303)
+
+
+async def form_text(request: Request) -> dict[str, str]:
+    """What was typed into the form, exactly as sent."""
+    form = await request.form()
+    return {name: value for name, value in form.items() if isinstance(value, str)}
+
+
+def not_found():
+    return HTTPException(status_code=404)
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -74,6 +90,11 @@ def create_app(settings: Settings) -> FastAPI:
         message = error.detail if error.status_code == 403 else ""
         return page(request, "error.html", error.status_code,
                     title=title, message=message)
+
+    @app.exception_handler(RequestValidationError)
+    def bad_address(request: Request, error: RequestValidationError):
+        # Only the numbers in an address are checked this way, e.g. /office/abc.
+        return page(request, "error.html", 404, title="Page not found")
 
     def signup_page(request, status=200, error="", **typed):
         return page(request, "signup.html", status,
@@ -137,7 +158,161 @@ def create_app(settings: Settings) -> FastAPI:
     def home(request: Request, user: sqlite3.Row = Depends(current_user)):
         return page(request, "home.html", user=user)
 
+    add_office_routes(app)
     return app
+
+
+def add_office_routes(app: FastAPI) -> None:
+    """Offices and People. Changes always use the logged-in person's id."""
+
+    def edit_page(section, request, conn, user, status=200, *, errors=None,
+                  typed=None, saved=""):
+        """One edit page per form, so saving one can't lose another's typing.
+
+        A refused form is filled with what was typed.
+        """
+        office = offices.get_office(conn, user["id"])
+        contacts = {c["platform"]: c["value"] for c in office["contacts"]}
+        contacts["main"] = next(
+            (c["platform"] for c in office["contacts"] if c["is_main"]), "")
+        current = {"about": office["user"], "skills": {}, "contacts": contacts}
+        return page(
+            request, f"edit_{section}.html", status, user=user, office=office,
+            section=section,
+            typed=current[section] if typed is None else typed,
+            refused=typed is not None, errors=errors or {}, saved=saved,
+            kinds=offices.KINDS, platforms=offices.PLATFORM_NAMES,
+            max_items=offices.MAX_ITEMS, limits=offices)
+
+    def item_page(request, user, item_id, item, status=200, errors=None):
+        return page(request, "item_form.html", status, user=user,
+                    item_id=item_id, item=item, errors=errors or {},
+                    kinds=offices.KINDS, limits=offices)
+
+    def own_item(conn, user, item_id):
+        item = offices.get_item(conn, user["id"], item_id)
+        if item is None:  # missing and "someone else's" look the same
+            raise not_found()
+        return item
+
+    def item_values(typed):
+        return {name: typed.get(name, "")
+                for name in ("kind", "label", "note", "link")}
+
+    def saved(path, what):
+        # Redirect after saving, so reloading doesn't send the form again.
+        return RedirectResponse(f"{path}?saved={what}", status_code=303)
+
+    @app.get("/people")
+    def people(request: Request, user: sqlite3.Row = Depends(current_user),
+               conn: sqlite3.Connection = Depends(get_conn)):
+        return page(request, "people.html", user=user,
+                    people=offices.list_people(conn, user["id"]))
+
+    # "/office/edit" comes before "/office/{user_id}", which would catch it.
+    @app.get("/office/edit")
+    def edit_office(request: Request, saved: str = "",
+                    user: sqlite3.Row = Depends(current_user),
+                    conn: sqlite3.Connection = Depends(get_conn)):
+        return edit_page("about", request, conn, user, saved=SAVED.get(saved, ""))
+
+    @app.get("/office/edit/skills")
+    def edit_skills(request: Request, saved: str = "",
+                    user: sqlite3.Row = Depends(current_user),
+                    conn: sqlite3.Connection = Depends(get_conn)):
+        return edit_page("skills", request, conn, user,
+                         saved=SAVED.get(saved, ""))
+
+    @app.get("/office/edit/contacts")
+    def edit_contacts(request: Request, saved: str = "",
+                      user: sqlite3.Row = Depends(current_user),
+                      conn: sqlite3.Connection = Depends(get_conn)):
+        return edit_page("contacts", request, conn, user,
+                         saved=SAVED.get(saved, ""))
+
+    @app.post("/office/edit")
+    def save_profile(request: Request, typed: dict = Depends(form_text),
+                     user: sqlite3.Row = Depends(current_user),
+                     conn: sqlite3.Connection = Depends(get_conn)):
+        values = {name: typed.get(name, "")
+                  for name in ("first_name", "last_name", "intro", "ask_me")}
+        try:
+            offices.update_profile(conn, user["id"], **values)
+        except offices.Invalid as error:
+            return edit_page("about", request, conn, user, 400,
+                             errors=error.errors, typed=values)
+        return saved("/office/edit", "profile")
+
+    @app.post("/office/contacts")
+    def save_contacts(request: Request, typed: dict = Depends(form_text),
+                      user: sqlite3.Row = Depends(current_user),
+                      conn: sqlite3.Connection = Depends(get_conn)):
+        values = {name: typed.get(name, "") for name in offices.PLATFORMS}
+        main = typed.get("main", "")
+        try:
+            offices.set_contacts(conn, user["id"], values, main)
+        except offices.Invalid as error:
+            return edit_page("contacts", request, conn, user, 400,
+                             errors=error.errors, typed={**values, "main": main})
+        return saved("/office/edit/contacts", "contacts")
+
+    @app.post("/office/items")
+    def add_item(request: Request, typed: dict = Depends(form_text),
+                 user: sqlite3.Row = Depends(current_user),
+                 conn: sqlite3.Connection = Depends(get_conn)):
+        values = item_values(typed)
+        try:
+            offices.add_item(conn, user["id"], **values)
+        except offices.Invalid as error:
+            return edit_page("skills", request, conn, user, 400,
+                             errors=error.errors, typed=values)
+        return saved("/office/edit/skills", "added")
+
+    @app.get("/office/items/{item_id}/edit")
+    def edit_item(request: Request, item_id: int = InPath(ge=1, le=LARGEST_ID),
+                  user: sqlite3.Row = Depends(current_user),
+                  conn: sqlite3.Connection = Depends(get_conn)):
+        return item_page(request, user, item_id, own_item(conn, user, item_id))
+
+    @app.post("/office/items/{item_id}")
+    def save_item(request: Request, item_id: int = InPath(ge=1, le=LARGEST_ID),
+                  typed: dict = Depends(form_text),
+                  user: sqlite3.Row = Depends(current_user),
+                  conn: sqlite3.Connection = Depends(get_conn)):
+        values = item_values(typed)
+        try:
+            found = offices.update_item(conn, user["id"], item_id, **values)
+        except offices.Invalid as error:
+            return item_page(request, user, item_id, values, 400, error.errors)
+        if not found:
+            raise not_found()
+        return saved("/office/edit/skills", "item")
+
+    @app.get("/office/items/{item_id}/delete")
+    def confirm_delete(request: Request,
+                       item_id: int = InPath(ge=1, le=LARGEST_ID),
+                       user: sqlite3.Row = Depends(current_user),
+                       conn: sqlite3.Connection = Depends(get_conn)):
+        return page(request, "item_delete.html", user=user,
+                    item=own_item(conn, user, item_id))
+
+    @app.post("/office/items/{item_id}/delete")
+    def delete_item(item_id: int = InPath(ge=1, le=LARGEST_ID),
+                    user: sqlite3.Row = Depends(current_user),
+                    conn: sqlite3.Connection = Depends(get_conn)):
+        if not offices.delete_item(conn, user["id"], item_id):
+            raise not_found()
+        return saved("/office/edit/skills", "deleted")
+
+    @app.get("/office/{user_id}")
+    def view_office(request: Request, user_id: int = InPath(ge=1, le=LARGEST_ID),
+                    user: sqlite3.Row = Depends(current_user),
+                    conn: sqlite3.Connection = Depends(get_conn)):
+        office = offices.get_office(conn, user_id)
+        if office is None:
+            raise not_found()
+        return page(request, "office.html", user=user, office=office,
+                    platforms=offices.PLATFORM_NAMES)
 
 
 def create_default_app() -> FastAPI:

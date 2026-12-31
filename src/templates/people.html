@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}People{% endblock %}
+{% block content %}
+<h1>People</h1>
+{% if people %}
+{% if user.cohort %}<p>People from other cohorts are listed first.</p>{% endif %}
+<ul class="entries">
+  {% for person in people %}
+  <li>
+    <h2><a href="/office/{{ person.id }}">{{ person.first_name }} {{ person.last_name }}</a></h2>
+    <p class="kind">{{ person.role|capitalize }}{% if person.cohort %} · {{ person.cohort }}{% endif %}</p>
+    {% if person.ask_me %}<p><strong>Ask me about</strong> {{ person.ask_me }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No one else is here yet.</p>
+{% endif %}
+{% endblock %}

@@ -7,6 +7,7 @@ import re
 import sqlite3
 import unicodedata
 
+from src.cleaning import INVISIBLE
 from src.config import COHORTS, Settings
 
 MIN_PASSWORD = 8
@@ -21,12 +22,6 @@ WRONG_CODE = "That invite code isn't right."
 
 # \u2018 and \u2019 are the curly apostrophes phones type.
 NAME_PUNCTUATION = " -'.\u2018\u2019"
-# Unicode counts these as letters or accents, but they show nothing.
-INVISIBLE = {chr(n) for first, last in [
-    (0x034F, 0x034F), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
-    (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFFA0, 0xFFA0), (0x13441, 0x13442),
-    (0xE0100, 0xE01EF),
-] for n in range(first, last + 1)}
 
 # Words that guessers try first, usually with a number and symbol added.
 COMMON_WORDS = {
@@ -75,11 +70,16 @@ def role_for(settings: Settings, code: str) -> str:
     raise WrongCode(WRONG_CODE)
 
 
-def tidy_name(name: str) -> str:
-    """Save the same name the same way, however it was typed."""
+def tidy_spaces(name: str) -> str:
+    """Trim and collapse spaces and save accents one way. Capitals are kept."""
     # NFC joins a letter and a separate accent mark into one character.
     name = unicodedata.normalize("NFC", name.strip())
-    name = re.sub(" {2,}", " ", name)
+    return re.sub(" {2,}", " ", name)
+
+
+def tidy_name(name: str) -> str:
+    """Tidy a new name, adding capitals if it was typed all in one case."""
+    name = tidy_spaces(name)
     # Mixed capitals (McDonald) are left alone; all one case gets fixed.
     if name.islower() or name.isupper():
         # A capital for the first letter, and for each one after a space,
