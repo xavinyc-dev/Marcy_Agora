@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Error: Post deleted{% endblock %}
+{% block title %}Error: {{ heading }}{% endblock %}
 {% block content %}
-<h1>Your reply wasn't sent</h1>
-<p>The post was deleted while you were writing. Copy your reply if you want to keep it.</p>
-<label for="kept">Your reply</label>
-<textarea id="kept" rows="8" readonly>
-{{ typed }}</textarea>
+<h1>{{ heading }}</h1>
+<p>{{ reason }} Copy your words if you want to keep them.</p>
+{% for label, text in kept %}
+<label for="kept-{{ loop.index }}">{{ label }}</label>
+<textarea id="kept-{{ loop.index }}" rows="{{ 8 if label in ['Your reply', 'Post'] else 2 }}" readonly>
+{{ text }}</textarea>
+{% endfor %}
 <p><a href="/board">Back to the Post Board</a></p>
 {% endblock %}

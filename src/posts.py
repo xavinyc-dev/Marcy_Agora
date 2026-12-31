@@ -22,19 +22,22 @@ class Gone(Exception):
     """The post doesn't exist, or has been deleted."""
 
 
+class Closed(Exception):
+    """A solved or closed request stays as it was."""
+
+
 # The author details shown beside every post and reply.
 _AUTHOR = "users.first_name, users.last_name, users.role, users.cohort"
 
 
 # --- Writing ---
 
-def create_post(conn: sqlite3.Connection, author_id: int, *, type: str,
-                title: str, body: str, topic: str, link: str = "",
-                now: float | None = None) -> int:
+def _clean_post(title: str, body: str, topic: str,
+                link: str) -> tuple[str, str, str, dict[str, str]]:
+    """Tidied title, body and link, with any problems. New and edited posts
+    follow the same rules."""
     title, body = one_line(title), paragraphs(body)
     errors = {}
-    if type not in POST_TYPES:
-        errors["type"] = "Choose a post type from the list."
     if not title:
         errors["title"] = "Please enter a title."
     elif problem := too_long("title", title, MAX_TITLE):
@@ -49,6 +52,15 @@ def create_post(conn: sqlite3.Connection, author_id: int, *, type: str,
         link = clean_link(link)
     except ValueError as error:
         errors["link"] = str(error)
+    return title, body, link, errors
+
+
+def create_post(conn: sqlite3.Connection, author_id: int, *, type: str,
+                title: str, body: str, topic: str, link: str = "",
+                now: float | None = None) -> int:
+    title, body, link, errors = _clean_post(title, body, topic, link)
+    if type not in POST_TYPES:
+        errors = {"type": "Choose a post type from the list.", **errors}
     if errors:
         raise Invalid(errors)
 
@@ -68,6 +80,31 @@ def create_post(conn: sqlite3.Connection, author_id: int, *, type: str,
             "(author_id, type, title, body, topic, link, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (author_id, type, title, body, topic, link, now)).lastrowid
+
+
+def update_post(conn: sqlite3.Connection, post_id: int, user_id: int, *,
+                title: str, body: str, topic: str, link: str = "",
+                now: float | None = None) -> bool:
+    """Change your own post. False if it isn't yours. The type never changes."""
+    title, body, link, errors = _clean_post(title, body, topic, link)
+    with one_step(conn):
+        post = conn.execute("SELECT * FROM posts WHERE id = ? AND deleted = 0",
+                            (post_id,)).fetchone()
+        if post is None:
+            raise Gone()
+        if post["author_id"] != user_id:  # checked before anything is reported
+            return False
+        if post["closed_at"] is not None:
+            raise Closed()
+        if errors:
+            raise Invalid(errors)
+        new = (title, body, topic, link)
+        if new != (post["title"], post["body"], post["topic"], post["link"]):
+            conn.execute(
+                "UPDATE posts SET title = ?, body = ?, topic = ?, link = ?, "
+                "edited_at = ? WHERE id = ?",
+                (*new, time.time() if now is None else now, post_id))
+    return True
 
 
 def add_reply(conn: sqlite3.Connection, post_id: int, author_id: int,

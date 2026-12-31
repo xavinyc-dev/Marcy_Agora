@@ -236,3 +236,66 @@ def test_removing_again_keeps_the_first_record(conn, ana, ben, staff):
     posts.delete_post(conn, post, ana, now=40)
     assert tuple(removal_record(conn)) == (1, ana, 10)
     assert tuple(removal_record(conn, "posts")) == (1, staff, 30)
+
+
+# --- Editing ---
+
+def edit(conn, post, who, now=2000.0, **changes):
+    values = dict(title="Lunch", body="Who is in?",
+                  topic="Life and interests", link="")
+    return posts.update_post(conn, post, who, now=now, **{**values, **changes})
+
+
+def test_author_edits_and_keeps_date_type_and_replies(conn, ana, ben):
+    post = new_post(conn, ana, now=1000)
+    posts.add_reply(conn, post, ben, "Me")
+    assert edit(conn, post, ana, title=" Dinner ", topic="Other",
+                link="https://example.com/x")
+    found = posts.get_post(conn, post)
+    assert (found["title"], found["topic"], found["link"], found["type"],
+            found["created_at"], found["edited_at"]) == (
+        "Dinner", "Other", "https://example.com/x", "Social", 1000, 2000)
+    assert [r["body"] for r in found["replies"]] == ["Me"]
+
+
+def test_saving_without_changes_is_not_an_edit(conn, ana):
+    post = new_post(conn, ana)
+    assert edit(conn, post, ana)
+    assert posts.get_post(conn, post)["edited_at"] is None
+
+
+@pytest.mark.parametrize("who", ["ben", "staff"])
+def test_nobody_else_can_edit_not_even_staff(conn, ana, request, who):
+    post = new_post(conn, ana)
+    assert not edit(conn, post, request.getfixturevalue(who), title="Taken")
+    assert posts.get_post(conn, post)["title"] == "Lunch"
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"title": " "}, "Please enter a title"),
+    ({"body": "b" * 2001}, "The limit is 2000"),
+    ({"topic": "Gossip"}, "Choose a topic"),
+    ({"link": "javascript:alert(1)"}, "Start the link with https://"),
+])
+def test_bad_edit_changes_nothing(conn, ana, changes, message):
+    post = new_post(conn, ana)
+    with pytest.raises(ValueError, match=message):
+        edit(conn, post, ana, **changes)
+    found = posts.get_post(conn, post)
+    assert (found["title"], found["edited_at"]) == ("Lunch", None)
+
+
+def test_a_solved_or_closed_request_cannot_be_edited(conn, ana):
+    post = new_post(conn, ana, type="Ask for help")
+    with conn:  # milestone 4 builds the button that sets this
+        conn.execute("UPDATE posts SET closed_at = 1500")
+    with pytest.raises(posts.Closed):
+        edit(conn, post, ana, title="Changed")
+    assert posts.get_post(conn, post)["title"] == "Lunch"
+
+
+def test_a_deleted_post_cannot_be_edited(conn, ana):
+    post = new_post(conn, ana)
+    posts.delete_post(conn, post, ana)
+    with pytest.raises(posts.Gone):
+        edit(conn, post, ana, title="Back")

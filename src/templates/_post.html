@@ -4,5 +4,6 @@
   <a href="/office/{{ item.author_id }}">{{ item.first_name }} {{ item.last_name }}</a>
   · {{ role_title(item.role, item.cohort) }}{% if item.cohort %} · {{ item.cohort }}{% endif %}
   · {{ item.created_at|day }}
+  {% if item.edited_at %}· Edited {{ item.edited_at|day }}{% endif %}
 </p>
 {% endmacro %}

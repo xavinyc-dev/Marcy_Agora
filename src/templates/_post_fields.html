@@ -1,0 +1,17 @@
+{# The boxes shared by "New post" and "Edit post". #}
+{% from "_fields.html" import field %}
+{% macro choice(name, label, options, typed, errors) %}
+<label for="{{ name }}">{{ label }}</label>
+<select id="{{ name }}" name="{{ name }}"
+  {% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+  <option value="">Choose one</option>
+  {% for option in options %}<option value="{{ option }}" {% if typed[name] == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+</select>
+{% if errors[name] %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}
+{% endmacro %}
+
+{% macro text_fields(typed, errors, limits) %}
+{{ field("title", "Title", typed.title, errors, "Up to " ~ limits.MAX_TITLE ~ " characters.") }}
+{{ field("body", "Post", typed.body, errors, "Up to " ~ limits.MAX_BODY ~ " characters.", rows=8) }}
+{{ field("link", "Link (optional)", typed.link, errors, "Starts with https://") }}
+{% endmacro %}

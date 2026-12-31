@@ -110,6 +110,7 @@ def one_step(conn: sqlite3.Connection):
 
 # Columns added after a table already existed: (table, (name, definition)).
 ADDED_COLUMNS = [
+    ("posts", ("edited_at", "REAL")),
     ("posts", ("deleted_by", "INTEGER REFERENCES users(id)")),
     ("posts", ("deleted_at", "REAL")),
     ("replies", ("deleted_by", "INTEGER REFERENCES users(id)")),

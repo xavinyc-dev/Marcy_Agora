@@ -280,3 +280,69 @@ def test_a_bystander_gets_no_remove_link(client, conn, ana, ben, make_user):
     as_ben(client)
     assert "/replies/1/delete" not in client.get("/posts/1").text
     assert client.post("/replies/1/delete").status_code == 404
+
+
+EDIT = dict(title="Stuck on outer joins", body="Now with detail.",
+            topic="Data", link="")
+
+
+def test_editing_through_the_page(client, conn, ana, ben):
+    new_post(conn, ana)
+    log_in(client)
+    assert 'href="/posts/1/edit"' in client.get("/posts/1").text
+    form = client.get("/posts/1/edit").text
+    assert 'value="Lunch"' in form and "Who is in?" in form
+    assert 'name="type"' not in form and "Social" in form
+    done = client.post("/posts/1/edit", data={**EDIT, "type": "Ask for help"})
+    assert done.headers["location"] == "/posts/1?saved=edited"
+    after = client.get(done.headers["location"]).text
+    assert "Stuck on outer joins" in after and "Edited " in after
+    assert posts.get_post(conn, 1)["type"] == "Social"
+    assert "Edited " in client.get("/board").text
+
+
+def test_a_new_post_does_not_say_edited(client, conn, ana):
+    new_post(conn, ana)
+    log_in(client)
+    assert "Edited " not in client.get("/posts/1").text
+
+
+def test_refused_edit_keeps_what_was_typed(client, conn, ana):
+    new_post(conn, ana)
+    log_in(client)
+    response = client.post("/posts/1/edit", data={**EDIT, "title": ""})
+    assert response.status_code == 400
+    assert "Please enter a title" in response.text and "Now with detail." in response.text
+
+
+def test_only_the_author_reaches_the_edit_page(client, conn, ana, ben):
+    new_post(conn, ana)
+    as_ben(client)
+    assert "/posts/1/edit" not in client.get("/posts/1").text
+    assert client.get("/posts/1/edit").status_code == 404
+    assert client.post("/posts/1/edit", data=EDIT).status_code == 404
+    assert posts.get_post(conn, 1)["title"] == "Lunch"
+
+
+def test_edit_needs_login_and_the_token(client, conn, ana):
+    new_post(conn, ana)
+    assert client.get("/posts/1/edit").headers["location"] == "/login"
+    log_in(client)
+    assert TestClient.post(client, "/posts/1/edit", data=EDIT).status_code == 403
+    assert posts.get_post(conn, 1)["title"] == "Lunch"
+
+
+@pytest.mark.parametrize("change, status, message", [
+    ("closed_at = 1500", 409, "can no longer be edited"),
+    ("deleted = 1", 404, "was deleted"),
+])
+def test_edit_that_arrives_too_late_keeps_the_text(client, conn, ana, change,
+                                                  status, message):
+    new_post(conn, ana)
+    with conn:
+        conn.execute(f"UPDATE posts SET {change}")
+    log_in(client)
+    response = client.post("/posts/1/edit", data=EDIT)
+    assert response.status_code == status
+    assert message in response.text and "Now with detail." in response.text
+    assert conn.execute("SELECT title FROM posts").fetchone()[0] == "Lunch"

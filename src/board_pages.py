@@ -13,7 +13,7 @@ from src.web import (LARGEST_ID, current_user, form_text, get_conn, not_found,
 
 # After a save, the next page shows one of these (never text from the address).
 SAVED = {"deleted": "Post deleted.", "reply_deleted": "Reply deleted.",
-         "reply_removed": "Reply removed."}
+         "reply_removed": "Reply removed.", "edited": "Changes saved."}
 FIELDS = ("type", "title", "body", "topic", "link")
 
 
@@ -34,6 +34,22 @@ def add_board_routes(app: FastAPI) -> None:
             raise not_found()
         return page(request, "post.html", status, user=user, post=post,
                     typed=typed, errors=errors or {}, saved=saved, limits=posts)
+
+    def too_late(request, user, status, heading, reason, kept):
+        return page(request, "post_gone.html", status, user=user,
+                    heading=heading, reason=reason, kept=kept)
+
+    def edit_page(request, user, post, status=200, typed=None, errors=None):
+        return page(request, "post_edit.html", status, user=user, post=post,
+                    typed=typed or post, errors=errors or {}, topics=TOPICS,
+                    limits=posts)
+
+    def own_open_post(conn, user, post_id):
+        post = posts.get_post(conn, post_id)
+        if (post is None or post["author_id"] != user["id"]
+                or post["closed_at"] is not None):
+            raise not_found()
+        return post
 
     def removable_post(conn, user, post_id):
         post = posts.get_post(conn, post_id)
@@ -95,8 +111,43 @@ def add_board_routes(app: FastAPI) -> None:
                              error.errors)
         except posts.Gone:
             # Deleted while they were typing: give the words back.
-            return page(request, "post_gone.html", 404, user=user, typed=body)
+            return too_late(request, user, 404, "Your reply wasn't sent",
+                            "The post was deleted while you were writing.",
+                            [("Your reply", body)])
         return redirect(f"/posts/{post_id}#reply-{reply_id}")
+
+    @app.get("/posts/{post_id}/edit")
+    def edit_form(request: Request,
+                  post_id: int = Path(ge=1, le=LARGEST_ID),
+                  user: sqlite3.Row = Depends(current_user),
+                  conn: sqlite3.Connection = Depends(get_conn)):
+        return edit_page(request, user, own_open_post(conn, user, post_id))
+
+    @app.post("/posts/{post_id}/edit")
+    def save_edit(request: Request,
+                  post_id: int = Path(ge=1, le=LARGEST_ID),
+                  typed: dict = Depends(form_text),
+                  user: sqlite3.Row = Depends(current_user),
+                  conn: sqlite3.Connection = Depends(get_conn)):
+        values = {name: typed.get(name, "")
+                  for name in ("title", "body", "topic", "link")}
+        kept = [("Title", values["title"]), ("Post", values["body"]),
+                ("Link", values["link"])]
+        try:
+            if not posts.update_post(conn, post_id, user["id"], **values):
+                raise not_found()
+        except Invalid as error:
+            post = own_open_post(conn, user, post_id)
+            return edit_page(request, user, post, 400, values, error.errors)
+        except posts.Gone:
+            return too_late(request, user, 404, "Your changes weren't saved",
+                            "The post was deleted while you were editing.",
+                            kept)
+        except posts.Closed:
+            return too_late(request, user, 409, "Your changes weren't saved",
+                            "This request is closed and can no longer be edited.",
+                            kept)
+        return redirect(f"/posts/{post_id}?saved=edited")
 
     @app.get("/posts/{post_id}/delete")
     def confirm_post(request: Request,

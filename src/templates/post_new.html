@@ -1,24 +1,16 @@
 {% extends "base.html" %}
-{% from "_fields.html" import summary, field %}
+{% from "_fields.html" import summary %}
+{% from "_post_fields.html" import choice, text_fields %}
 {% block title %}{% if errors %}Error: {% endif %}New post{% endblock %}
 {% block content %}
 <h1>New post</h1>
-<p>Everyone logged in to Marcy Agora can read it. Posts can't be edited, only deleted.</p>
+<p>Everyone logged in to Marcy Agora can read it. You can edit or delete it later, but its type can't change.</p>
 {{ summary(errors) }}
 <form method="post" action="/board">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {% for name, label, options in [("type", "Type", types), ("topic", "Topic", topics)] %}
-  <label for="{{ name }}">{{ label }}</label>
-  <select id="{{ name }}" name="{{ name }}"
-    {% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
-    <option value="">Choose one</option>
-    {% for option in options %}<option value="{{ option }}" {% if typed[name] == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
-  </select>
-  {% if errors[name] %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}
-  {% endfor %}
-  {{ field("title", "Title", typed.title, errors, "Up to " ~ limits.MAX_TITLE ~ " characters.") }}
-  {{ field("body", "Post", typed.body, errors, "Up to " ~ limits.MAX_BODY ~ " characters.", rows=8) }}
-  {{ field("link", "Link (optional)", typed.link, errors, "Starts with https://") }}
+  {{ choice("type", "Type", types, typed, errors) }}
+  {{ choice("topic", "Topic", topics, typed, errors) }}
+  {{ text_fields(typed, errors, limits) }}
   <button>Publish post</button>
 </form>
 <p><a href="/board">Cancel</a></p>

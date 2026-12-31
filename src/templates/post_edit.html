@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_fields.html" import summary %}
+{% from "_post_fields.html" import choice, text_fields %}
+{% block title %}{% if errors %}Error: {% endif %}Edit post{% endblock %}
+{% block content %}
+<h1>Edit post</h1>
+<p>Type: {{ post.type }}. It can't be changed. Replies stay with the post.</p>
+{{ summary(errors) }}
+<form method="post" action="/posts/{{ post.id }}/edit">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ choice("topic", "Topic", topics, typed, errors) }}
+  {{ text_fields(typed, errors, limits) }}
+  <button>Save changes</button>
+</form>
+<p><a href="/posts/{{ post.id }}">Cancel</a></p>
+{% endblock %}
