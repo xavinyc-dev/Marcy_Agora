@@ -16,7 +16,7 @@ flowchart TD
     C["2. PLAN<br/>Me: Define requirements<br/>and choose the virtual campus"]
     D["AI: Create and revise<br/>visual mockups"]
     E{"Me: Does the design<br/>meet my requirements?"}
-    F["Me: Approve V8<br/>and project scope"]
+    F["Me: Approve the final mockup<br/>and project scope"]
     G["AI: Prepare the design document<br/>and implementation plan"]
 
     H["Me: Establish development rules<br/>Sonnet, Opus and CLAUDE.md"]
@@ -99,6 +99,8 @@ flowchart TD
     class T,V planned
 ```
 
+In Milestones 1 and 2, the order differed from the diagram: Opus reviewed the code before my manual testing.
+
 ## Steps
 
 ### 1. Define the problem
@@ -137,29 +139,54 @@ I reviewed each mockup visually and gave feedback about proportions, navigation,
 
 **What I did**
 
+Design and Milestone 1
 I divided the project into milestones to keep the scope small, and have pausing points for testing, reflection and changes. Selected Sonnet for implementation and configured Opus for independent review. Approved accounts and authentication as the first milestone for fellows to sign up. Requested separate first and last names after reviewing the signup experience as well as data normalization and data cleaning.
+
+Milestone 2
+Approved Milestone 2 to build the office profile feature. I defined the requirements for editing skills, interests, contact information, and personal introductions. I requested input cleaning, validation, ownership checks and accessible layouts. I also requested small usability improvements after reviewing the application myself as a user.
 
 **What the AI did**
 
+Milestone 1
 Claude prepared the development environment, implemented accounts with FastAPI, Jinja2 and SQLite, and updated the database through migration when the name requirements changed.
+
+Milestone 2
+Sonnet implemented the office pages, database operations, editing forms and validation rules using FastAPI, Jinja2, Python and SQLite.
 
 **How I checked it**
 
+Milestone 1
 I reviewed the milestone proposal, inspected the application and tested using it with example account and information, reviewed requested explanations of implementation and database changes before approving further work
+
+Milestone 2
+I reviewed the reported results and tested the interface myself as a user. I noticed a few implementations that I wanted changes to and requested Sonnet to apply those changes. The latest reported result was 376 tests passing.
 
 ### 4. Test
 
 **What I did**
 
+Milestone 1 
 Required automated tests, isolated test databases and checks at desktop and phone widths, Reviewed the reported results and identified interface improvements
+
+Milestone 2
+I tested the application as a fellow, including on my actual phone. I checked how the office pages looked and how the forms behaved and everything functions together.
 
 **What the AI did**
 
+Milestone 1
 Claude wrote and ran pytest tests using HTTPX, checked valid and invalid account requests, tested migration and checked layout at different widths
+
+Milestone 2
+Claude ran automated pytest tests and keyboard checks using fictional accounts. It checked adding, editing and deleting skills, contact validation, logout and desktop and phone layouts.
 
 **How I checked it**
 
+Milestone 1
 I tested the application in my browser, checked the signup and login experience, reviewed the reported test results, and requested corrections when the interface did not match my expectations.
+
+Milestone 2
+I reviewed the reported results and tested the interface myself. I noticed a few details and features that could use changes based on what I envision and requested sonnet to make those changes and implementations.
+
 
 ### 5. Review and revise
 
@@ -167,13 +194,22 @@ I tested the application in my browser, checked the signup and login experience,
 
 Required an independent review, evaluated reported findings, requested corrections and maintained control over scope and Git publishing.
 
+Milestone 2
+I required an independent Opus review and approved small improvements to the office interface. I kept control over design changes, scope and commits.
+
 **What the AI did**
 
 Opus reviewed the code for security, correctness, SQL integrity and missing tests. Sonnet evaluated findings, implemented valid fixes, reran tests and created descriptive local commits.
 
+Milestone 2
+Opus reviewed security, permissions, validation, accessibility and test coverage. Sonnet addressed valid findings, added tests and committed the completed changes locally.
+
 **How I checked it**
 
 Reviewed the findings, requested explanations of important changes and confirmed that further milestones would wait for approval until all is reviewed and logged
+
+Milestone 2 
+I reviewed the findings and explanations, tested the office on my phone and confirmed the changes met my expectations.
 
 ## Context I gave the AI
 
@@ -199,10 +235,14 @@ The following prompts are shortened summaries of my actual requests to Claude Co
 
 **What happened:** Claude added separate name fields and migrated the existing database records. Opus reviewed the change, and Claude reported 46 passing tests after the fixes.
 
+**Prompt 3:** "Before closing Milestone 2, review the office feature for usability, accessibility, security and missing edge cases. Improve the contact wording, editing controls and link readability. Run the tests, have Opus review the completed work and commit locally without pushing."
+
+**What happened:** Claude improved the office controls and contact display. Opus reviewed the milestone, and Sonnet fixed additional issues identified during review.
+
 ## Where a person stayed in charge
 
 - **Product direction:** I identified the problem through my experience and conversations with fellows and selected the virtual campus concept.
-- **Design approval:** I guided the visual direction, reviewed successive mockups and approved V8.
+- **Design approval:** I guided the visual direction, reviewed successive mockups and approved the final Marcy Agora mockup.
 - **Scope management:** I prioritized accounts, offices and the Post Board, and deferred Study Rooms.
 - **Technical decisions:** I reviewed the proposed architecture and required explanations of important database and security decisions.
 - **AI coordination:** I assigned Sonnet to implementation and Opus to independent review. I used GPT for planning, prompt refinement and technical explanations.
