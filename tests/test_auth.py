@@ -95,6 +95,31 @@ def test_blank_name_and_bad_email_rejected(conn, settings, field, value, message
     assert users(conn) == []
 
 
+@pytest.mark.parametrize("typed, saved", [
+    ("ana", "Ana"),                        # all lowercase
+    ("ANA", "Ana"),                        # all uppercase
+    ("mary-jane", "Mary-Jane"),            # each part gets a capital
+    ("o'neil", "O'Neil"),
+    ("o\u2019neil", "O\u2019Neil"),          # the apostrophe phones type
+    ("DE LA CRUZ", "De La Cruz"),
+    ("j.r.", "J.R."),
+    ("ST. JOHN", "St. John"),              # two punctuation marks in a row
+    ("\u0130PEK", "\u0130pek"),              # Turkish dotted capital I
+    ("AL\u0130", "Ali"),
+    ("\u00e9lodie", "\u00c9lodie"),
+    ("AnA", "AnA"),                        # mixed capitals are a choice
+    ("McDonald", "McDonald"),
+    ("de la Cruz", "de la Cruz"),
+    ("Mary    Jane", "Mary Jane"),         # extra spaces
+    ("Jose\u0301", "Jos\u00e9"),             # accent typed as a separate mark
+])
+def test_names_are_tidied(conn, settings, typed, saved):
+    """Spaces, accents and all-one-case names are saved the same way."""
+    sign_up(conn, settings, first_name=typed, last_name=typed)
+    row = users(conn)[0]
+    assert (row["first_name"], row["last_name"]) == (saved, saved)
+
+
 def test_realistic_names_are_kept_as_typed(conn, settings):
     """Hyphens, apostrophes and spaces in names are kept."""
     sign_up(conn, settings, first_name=" Mary-Jane ", last_name="O'Neil De La Cruz")

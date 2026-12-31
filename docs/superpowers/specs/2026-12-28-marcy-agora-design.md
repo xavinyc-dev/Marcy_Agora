@@ -138,7 +138,7 @@ Earlier ideas set aside: a "free now" help finder, a directory, cohort bingo, a 
 
 - Everything except the login and sign-up pages requires login.
 - Sign-up needs an invite code. Fellows, alumni and staff have different codes, so nobody can simply claim to be staff.
-- Everyone gives a first and a last name, so people can tell who is who. Names use letters from any language, spaces, hyphens, apostrophes and periods.
+- Everyone gives a first and a last name, so people can tell who is who. Names use letters from any language, spaces, hyphens, apostrophes and periods. Extra spaces are removed and accents are saved one way. A name typed all in one case gets ordinary capitals; mixed capitals stay as typed.
 - Fellows choose their cohort at sign-up and can't change it later, so cross-cohort counts stay honest.
 - Repeated wrong passwords or invite codes are slowed down, so they can't be guessed quickly.
 - A new password needs at least 8 characters, a capital letter, a number and a symbol. Common passwords and ones containing the person's name or email are refused.
@@ -164,6 +164,7 @@ Edge cases noted for later:
 - A leaked invite code is changed in `.env`, followed by a restart. Accounts already made remain.
 - Alumni type their cohort, so different spellings count as different cohorts. Settle before counting cross-cohort help.
 - Two people can have the same name. Cohort tells them apart until there are pictures.
+- All-capital initials such as TJ are saved as Tj. When name editing is built, keep an edited name's capitals as typed so people can correct this.
 - There is no filter for offensive words. Skipped for the demo; reconsider with real users.
 - Accounts made before a rule was added aren't rechecked.
 - The common-password list is short, so some guessable passwords pass. Scripts without capital letters can't meet the capital rule alone.

@@ -75,6 +75,26 @@ def role_for(settings: Settings, code: str) -> str:
     raise WrongCode(WRONG_CODE)
 
 
+def tidy_name(name: str) -> str:
+    """Save the same name the same way, however it was typed."""
+    # NFC joins a letter and a separate accent mark into one character.
+    name = unicodedata.normalize("NFC", name.strip())
+    name = re.sub(" {2,}", " ", name)
+    # Mixed capitals (McDonald) are left alone; all one case gets fixed.
+    if name.islower() or name.isupper():
+        # A capital for the first letter, and for each one after a space,
+        # hyphen, apostrophe or period.
+        marks = re.escape(NAME_PUNCTUATION)
+        name = re.sub(
+            f"(^|[{marks}])([^{marks}])",
+            lambda found: found[1] + found[2].title(),
+            name.lower())
+        # Lowercasing a Turkish capital İ leaves a spare dot after the i.
+        name = name.replace("i\u0307", "i")
+    # Once more, to rejoin that dot with a capital I.
+    return unicodedata.normalize("NFC", name)
+
+
 def check_name(label: str, name: str) -> None:
     """A name is letters from any language, plus a little punctuation."""
     # Unicode sorts characters into groups: L is a letter, M is an accent mark.
@@ -153,7 +173,7 @@ def sign_up(conn: sqlite3.Connection, settings: Settings, *, first_name: str,
             cohort: str) -> int:
     # The code is checked first: without one, nobody learns anything else.
     role = role_for(settings, code)
-    first_name, last_name = first_name.strip(), last_name.strip()
+    first_name, last_name = tidy_name(first_name), tidy_name(last_name)
     email, cohort = email.strip().lower(), cohort.strip()
 
     if not first_name:
