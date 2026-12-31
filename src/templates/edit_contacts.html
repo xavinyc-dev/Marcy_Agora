@@ -14,11 +14,13 @@
     {{ field(platform, name, typed[platform], errors, help) }}
     {% endfor %}
 
-    <h3>Your own</h3>
-    <p>Add up to {{ limits.MAX_CUSTOM }}, such as Discord, Instagram or a portfolio. Save to get more empty boxes.</p>
+    <h3>Additional contact methods</h3>
+    <p>Enter a name, such as Discord, and your username or a link starting with https://. Then press Save contact details.</p>
+    <p>Two more empty boxes appear after saving, up to {{ limits.MAX_CUSTOM }}. To remove a method, clear both of its boxes and save.</p>
+    <p class="help">{{ used }} of {{ limits.MAX_CUSTOM }} used.</p>
     {% for n in boxes %}
-    {{ field("custom_name_" ~ n, "Contact " ~ n ~ " name", typed["custom_name_" ~ n], errors, "Up to " ~ limits.MAX_CUSTOM_NAME ~ " characters.") }}
-    {{ field("custom_value_" ~ n, "Contact " ~ n ~ " username or link", typed["custom_value_" ~ n], errors, "A username up to " ~ limits.MAX_USERNAME ~ " characters, or a link up to " ~ limits.MAX_LINK ~ ". For a link, start it with https://") }}
+    {{ field("custom_name_" ~ n, "Method " ~ n ~ " name", typed["custom_name_" ~ n], errors, "Up to " ~ limits.MAX_CUSTOM_NAME ~ " characters.") }}
+    {{ field("custom_value_" ~ n, "Method " ~ n ~ " username or link", typed["custom_value_" ~ n], errors, "A username up to " ~ limits.MAX_USERNAME ~ " characters, or a link up to " ~ limits.MAX_LINK ~ ". For a link, start it with https://") }}
     {% endfor %}
 
     <fieldset id="main" tabindex="-1" {% if errors.main %}aria-describedby="main-error"{% endif %}>
@@ -28,7 +30,7 @@
       <label class="choice"><input type="radio" name="main" value="{{ platform }}" {% if typed.main == platform %}checked{% endif %}> {{ name }}</label>
       {% endfor %}
       {% for n in boxes %}
-      <label class="choice"><input type="radio" name="main" value="custom-{{ n }}" {% if typed.main == "custom-" ~ n %}checked{% endif %}> {{ typed["custom_name_" ~ n] or "Contact " ~ n }}</label>
+      <label class="choice"><input type="radio" name="main" value="custom-{{ n }}" {% if typed.main == "custom-" ~ n %}checked{% endif %}> {{ typed["custom_name_" ~ n] or "Method " ~ n }}</label>
       {% endfor %}
     </fieldset>
     {% if errors.main %}<p class="field-error" id="main-error">{{ errors.main }}</p>{% endif %}

@@ -193,9 +193,12 @@ def _plain_letters(name: str) -> str:
 def _site_named_in(name: str) -> str | None:
     """The known site a contact's name mentions, if any."""
     for site in SITES:
-        # "steam" hides inside "Esports team", so it must start a word.
-        if site == "steam":
-            if any(word.startswith(site) for word in _words(name)):
+        # "steam" hides inside "Esports team", so it must start a word, and
+        # "slack" starts "Slackline", so it must be a whole word.
+        if site in ("steam", "slack"):
+            words = _words(name)
+            if site in words or (
+                    site == "steam" and any(w.startswith(site) for w in words)):
                 return site
         elif site in _plain_letters(name):
             return site
@@ -283,7 +286,7 @@ def set_contacts(conn: sqlite3.Connection, user_id: int,
             rows[f"custom-{number}"] = (
                 "custom", name, key, _custom_value(name, value))
         except ValueError as error:
-            errors[field] = f"{name or 'Extra contact'}: {error}"
+            errors[field] = f"{name or 'Additional method'}: {error}"
 
     if main and main not in rows and not errors:
         errors["main"] = "Fill in the contact you chose as preferred."
@@ -297,6 +300,26 @@ def set_contacts(conn: sqlite3.Connection, user_id: int,
             "(user_id, platform, label, label_key, value, is_main) "
             "VALUES (?, ?, ?, ?, ?, ?)",
             [(user_id, *row, key == main) for key, row in rows.items()])
+
+
+def link_site(url: str) -> str:
+    """The site a link goes to, as shown beside its readable text."""
+    site = urlsplit(url).hostname or ""
+    # Letters outside English are shown encoded ("xn--..."), so that a
+    # lookalike, such as a Cyrillic "a", stands out.
+    return ".".join(
+        part if part.isascii() else "xn--" + part.encode("punycode").decode()
+        for part in site.split("."))
+
+
+def _link_words(contact: dict) -> str:
+    platform, label = contact["platform"], contact["label"]
+    if platform == "custom":
+        return f"Open {label}"
+    # A Slack link can point to a channel or message as well as a person.
+    if platform == "slack" and not urlsplit(contact["value"]).path.startswith("/team/"):
+        return "Slack link"
+    return f"{label} profile"
 
 
 # --- Skills and interests ---
@@ -404,8 +427,13 @@ def get_office(conn: sqlite3.Connection, user_id: int) -> dict | None:
         "SELECT id, kind, label, note, link FROM office_items "
         "WHERE user_id = ? ORDER BY id", (user_id,)).fetchall()
     contacts = [dict(c, is_link=_is_link(c["value"])) for c in contacts]
+    for contact in contacts:
+        if contact["is_link"]:
+            contact["words"] = _link_words(contact)
+            contact["site"] = link_site(contact["value"])
     return {"user": dict(user), "contacts": contacts,
-            "items": [dict(i) for i in items]}
+            "items": [dict(i, site=link_site(i["link"]) if _is_link(i["link"]) else "")
+                      for i in items]}
 
 
 def role_title(role: str, cohort: str | None) -> str:

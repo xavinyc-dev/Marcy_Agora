@@ -78,6 +78,16 @@ legend { font-weight: 600; }
   clip-path: inset(50%); white-space: nowrap;
 }
 header form { margin-left: auto; } /* stays right, even when it wraps */
-.tabs { flex-wrap: wrap; margin: 0; }
-.tabs a { display: inline-flex; align-items: center; min-height: 44px; }
-.tabs [aria-current="page"] { font-weight: 600; text-decoration-thickness: 3px; }
+.tabs { flex-wrap: wrap; gap: 0.5rem; margin: 0; }
+.tabs a, .actions .edit {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.9rem;
+  border: 1px solid #161717; border-radius: 4px; text-decoration: none;
+}
+/* The open tab is filled in, and underlined for when colors are overridden. */
+.tabs [aria-current="page"] {
+  background: #161717; color: #fff; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+/* Delete is plain underlined text at the far end, away from Edit. */
+.actions .delete { margin-left: auto; }
+.site { color: #555; font-size: 0.875rem; }

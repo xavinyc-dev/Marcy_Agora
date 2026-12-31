@@ -132,6 +132,8 @@
 
 **Contacts change (owner, December 31).** Replaces the fixed platform list above. Main four: email, LinkedIn, GitHub, Slack. Plus up to 6 the person names (name 30, username 40, link 200): `offices.set_contacts(conn, user_id, values, custom, main)`, where `custom` is (name, value) pairs and `main` is a key such as `email` or `custom-1`. Profile links on LinkedIn, GitHub, Instagram and Steam must be profile pages, also when the contact's name contains the site's name; Slack links must be on slack.com. No check can prove whose profile it is or what is on it.
 
+**Usability changes (owner, December 31).** "Additional contact methods" wording and count; filled active tab; Edit as a button and Delete set apart, still confirmed; web links show readable text with the site (encoded if not plain English) while pointing where they did; logged-in pages are sent with `Cache-Control: no-store`.
+
 ### Task 3: Post Board
 
 **Files:** Create `src/posts.py`, `src/templates/{board,post,post_new}.html`, `tests/test_posts.py`. Modify `src/config.py`, `src/db.py`, `src/main.py`, `src/templates/office.html`.

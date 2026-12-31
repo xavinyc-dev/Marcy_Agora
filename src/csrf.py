@@ -10,8 +10,8 @@ import secrets
 
 from fastapi import HTTPException, Request
 
-OUT_OF_DATE = ("Your page was out of date, so nothing was saved. Go back, "
-               "copy anything you typed, reload the page and try again.")
+OUT_OF_DATE = ("Your page was out of date, so nothing was saved. Go back and "
+               "copy your text if it's still there, then open the page again.")
 
 
 def token(request: Request) -> str:

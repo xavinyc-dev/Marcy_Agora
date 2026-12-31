@@ -166,7 +166,7 @@ Edge cases noted for later:
 - A leaked invite code is changed in `.env`, followed by a restart. Accounts already made remain.
 - Alumni type their cohort, so different spellings count as different cohorts. Settle before counting cross-cohort help.
 - Two people can have the same name. Cohort tells them apart until there are pictures.
-- All-capital initials such as TJ are saved as Tj. When name editing is built, keep an edited name's capitals as typed so people can correct this.
+- All-capital initials such as TJ are saved as Tj at sign-up. Editing the name keeps the capitals as typed, so people can correct this.
 - There is no filter for offensive words. Skipped for the demo; reconsider with real users.
 - Accounts made before a rule was added aren't rechecked.
 - The common-password list is short, so some guessable passwords pass. Scripts without capital letters can't meet the capital rule alone.

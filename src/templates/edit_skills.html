@@ -10,8 +10,8 @@
     <li>
       <strong>{{ entry.label }}</strong> <span class="kind">{{ entry.kind|capitalize }}</span>
       <span class="actions">
-        <a href="/office/items/{{ entry.id }}/edit">Edit<span class="hidden-text"> {{ entry.label }}</span></a>
-        <a href="/office/items/{{ entry.id }}/delete">Delete<span class="hidden-text"> {{ entry.label }}</span></a>
+        <a class="edit" href="/office/items/{{ entry.id }}/edit">Edit<span class="hidden-text"> {{ entry.label }}</span></a>
+        <a class="delete" href="/office/items/{{ entry.id }}/delete">Delete<span class="hidden-text"> {{ entry.label }}</span></a>
       </span>
     </li>
     {% endfor %}

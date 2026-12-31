@@ -84,6 +84,14 @@ def create_app(settings: Settings) -> FastAPI:
                        same_site="lax")
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
+    @app.middleware("http")
+    async def do_not_keep_pages(request: Request, call_next):
+        # Without this, Back on a shared computer can show a page after logout.
+        response = await call_next(request)
+        if not request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.exception_handler(StarletteHTTPException)
     def show_error(request: Request, error: StarletteHTTPException):
         if error.status_code == 303:
@@ -182,11 +190,12 @@ def add_office_routes(app: FastAPI) -> None:
         filled = max((n for n in CUSTOM if typed.get(f"custom_name_{n}")
                       or typed.get(f"custom_value_{n}")), default=0)
         boxes = range(1, min(filled + 2, offices.MAX_CUSTOM) + 1)
+        used = sum(c["platform"] == "custom" for c in office["contacts"])
         return page(
             request, f"edit_{section}.html", status, user=user, office=office,
             section=section,
             typed=typed, refused=refused, errors=errors or {}, saved=saved,
-            boxes=boxes, kinds=offices.KINDS, platforms=offices.MAIN_CONTACTS,
+            boxes=boxes, used=used, kinds=offices.KINDS, platforms=offices.MAIN_CONTACTS,
             max_items=offices.MAX_ITEMS, limits=offices)
 
     def contact_boxes(contacts):
