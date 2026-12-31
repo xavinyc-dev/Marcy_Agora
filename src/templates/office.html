@@ -7,10 +7,15 @@
 <p class="kind">{{ role_title(person.role, person.cohort) }}{% if person.cohort %} · {{ person.cohort }}{% endif %}</p>
 {% if mine %}<p><a href="/office/edit">Edit my office</a></p>{% endif %}
 
-{% if person.ask_me %}
-<p class="ask"><strong>Ask me about</strong> {{ person.ask_me }}</p>
+{% if person.ask_me or person.intro %}
+<section>
+  <h2>About me</h2>
+  {% if person.intro %}<p class="written">{{ person.intro }}</p>{% endif %}
+  {% if person.ask_me %}
+  <p class="ask"><strong>Ask me about</strong> {{ person.ask_me }}</p>
+  {% endif %}
+</section>
 {% endif %}
-{% if person.intro %}<p class="written">{{ person.intro }}</p>{% endif %}
 
 {% if office.contacts %}
 <section>

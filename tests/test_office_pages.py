@@ -257,3 +257,18 @@ def test_custom_boxes_explain_their_rules(client, ana):
     log_in(client)
     text = client.get("/office/edit/contacts").text
     assert "Up to 30 characters" in text and "start it with https://" in text
+
+
+@pytest.mark.parametrize("intro, ask_me", [("I like maps.", ""), ("", "SQL")])
+def test_about_me_has_a_heading(client, conn, ana, intro, ask_me):
+    """The introduction and "Ask me about" sit in a titled section."""
+    offices.update_profile(conn, ana, **profile(intro=intro, ask_me=ask_me))
+    log_in(client)
+    text = client.get(f"/office/{ana}").text
+    assert "<h2>About me</h2>" in text
+    assert text.index("<h2>About me</h2>") < text.index(intro or ask_me)
+
+
+def test_empty_about_me_is_left_out(client, ana):
+    log_in(client)
+    assert "About me" not in client.get(f"/office/{ana}").text
