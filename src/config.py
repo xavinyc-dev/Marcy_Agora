@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from dotenv import load_dotenv
 
 COHORTS = ["Allagi", "Telos", "Artemis"]
+# What each cohort studies: software engineering or data analytics.
+TRACKS = {"Allagi": "SWE", "Telos": "SWE", "Artemis": "DA"}
 
 
 @dataclass

@@ -12,6 +12,7 @@ from urllib.parse import unquote, urlsplit
 
 from src import auth
 from src.cleaning import INVISIBLE, one_line, paragraphs, same_thing_key
+from src.config import TRACKS
 
 KINDS = ("can teach", "learning", "working on", "hobby or interest")
 MAX_ITEMS = 8
@@ -405,6 +406,13 @@ def get_office(conn: sqlite3.Connection, user_id: int) -> dict | None:
     contacts = [dict(c, is_link=_is_link(c["value"])) for c in contacts]
     return {"user": dict(user), "contacts": contacts,
             "items": [dict(i) for i in items]}
+
+
+def role_title(role: str, cohort: str | None) -> str:
+    """"SWE Fellow" or "DA Fellow"; other roles are just capitalized."""
+    if role == "fellow" and cohort in TRACKS:
+        return f"{TRACKS[cohort]} Fellow"
+    return role.capitalize()
 
 
 def _cohort_key(cohort: str | None) -> str:

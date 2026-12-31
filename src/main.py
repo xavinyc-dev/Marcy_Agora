@@ -17,6 +17,7 @@ from src.config import COHORTS, Settings, load_settings
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")  # escapes user text
+templates.env.globals["role_title"] = offices.role_title
 
 BLOCKED = "Too many wrong tries. Please wait 15 minutes and try again."
 CUSTOM = range(1, offices.MAX_CUSTOM + 1)
