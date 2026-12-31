@@ -25,7 +25,7 @@
     <dt>{{ contact.label }}{% if contact.is_main %} <span class="preferred">Preferred</span>{% endif %}</dt>
     <dd>
       {% if contact.platform == "email" %}<a href="mailto:{{ contact.value }}">{{ contact.value }}</a>
-      {% elif contact.is_link %}<a href="{{ contact.value }}" rel="noopener noreferrer">{{ contact.words }} <span class="site">({{ contact.site }})</span></a>
+      {% elif contact.is_link %}<a href="{{ contact.value }}" target="_blank" rel="noopener noreferrer">{{ contact.words }} <span class="site">({{ contact.site }})</span><span class="hidden-text"> (opens in a new tab)</span></a>
       {% else %}{{ contact.value }}{% endif %}
     </dd>
     {% endfor %}
@@ -42,7 +42,7 @@
       <h3>{{ entry.label }}</h3>
       <p class="kind">{{ entry.kind|capitalize }}</p>
       {% if entry.note %}<p class="written">{{ entry.note }}</p>{% endif %}
-      {% if entry.site %}<p><a href="{{ entry.link }}" rel="noopener noreferrer">Visit link<span class="hidden-text"> for {{ entry.label }}</span> <span class="site">({{ entry.site }})</span></a></p>{% endif %}
+      {% if entry.site %}<p><a href="{{ entry.link }}" target="_blank" rel="noopener noreferrer">Visit link<span class="hidden-text"> for {{ entry.label }}</span> <span class="site">({{ entry.site }})</span><span class="hidden-text"> (opens in a new tab)</span></a></p>{% endif %}
     </li>
     {% endfor %}
   </ul>

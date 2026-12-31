@@ -122,3 +122,17 @@ def test_shared_email_opens_a_new_message(client, conn, ana):
     offices.set_contacts(conn, ana, {"email": "hello@example.com"})
     log_in(client)
     assert 'href="mailto:hello@example.com"' in client.get(f"/office/{ana}").text
+
+
+def test_outside_links_open_in_a_new_tab(client, conn, ana):
+    """Agora stays open, and the new page can't reach back into it."""
+    offices.set_contacts(conn, ana, {
+        "github": "https://github.com/ana", "email": "hello@example.com"})
+    add(conn, ana, link="https://example.com/maps")
+    log_in(client)
+    text = client.get(f"/office/{ana}").text
+    for url in ("https://github.com/ana", "https://example.com/maps"):
+        tag, rest = text.split(f'href="{url}"')[1].split(">", 1)
+        assert 'target="_blank"' in tag and 'rel="noopener noreferrer"' in tag
+        assert "opens in a new tab" in rest.split("</a>")[0]
+    assert text.count('target="_blank"') == 2  # not email or Agora's own links
