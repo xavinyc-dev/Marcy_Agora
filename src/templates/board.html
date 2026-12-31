@@ -6,34 +6,41 @@
 {% if saved %}<p class="saved" role="status">{{ saved }}</p>{% endif %}
 <p><a class="action" href="/board/new">New post</a></p>
 
-<form class="filters" method="get" action="/board" aria-label="Filter posts">
-  <label for="type">Type</label>
-  <select id="type" name="type">
-    <option value="">All types</option>
-    {% for type in types %}<option value="{{ type }}" {% if chosen.type == type %}selected{% endif %}>{{ type }}</option>{% endfor %}
-  </select>
-  <label for="topic">Topic</label>
-  <select id="topic" name="topic">
-    <option value="">All topics</option>
-    {% for topic in topics %}<option value="{{ topic }}" {% if chosen.topic == topic %}selected{% endif %}>{{ topic }}</option>{% endfor %}
-  </select>
-  {% if user.cohort %}
-  <label class="choice"><input type="checkbox" name="other" value="1" {% if chosen.other %}checked{% endif %}> Only from other cohorts</label>
-  {% endif %}
-  <button>Filter</button>
-  {% if filtering %}<a class="clear" href="/board">Show all posts</a>{% endif %}
-</form>
+<details class="filters">
+  <summary>Filter posts</summary>
+  <form method="get" action="/board" aria-label="Filter posts">
+    <label for="type">Type</label>
+    <select id="type" name="type">
+      <option value="">All types</option>
+      {% for type in types %}<option value="{{ type }}" {% if chosen.type == type %}selected{% endif %}>{{ type }}</option>{% endfor %}
+    </select>
+    <label for="topic">Topic</label>
+    <select id="topic" name="topic">
+      <option value="">All topics</option>
+      {% for topic in topics %}<option value="{{ topic }}" {% if chosen.topic == topic %}selected{% endif %}>{{ topic }}</option>{% endfor %}
+    </select>
+    {% if user.cohort %}
+    <label class="choice"><input type="checkbox" name="other" value="1" {% if chosen.other %}checked{% endif %}> Only from other cohorts</label>
+    {% endif %}
+    <button>Apply filters</button>
+  </form>
+</details>
+{% if filtering %}
+<p class="showing">Showing: {{ [chosen.type, chosen.topic, "From other cohorts" if chosen.other else ""]|select|join(" · ") }}
+  <a href="/board">Clear filters</a></p>
+{% endif %}
 
-<section>
+<section class="board">
   <h2>{% if filtering %}Matching posts{% else %}All posts{% endif %}</h2>
   {% if posts %}
   <ul class="entries">
     {% for post in posts %}
     <li>
+      <p class="kind">{{ post.type }} · {{ post.topic }}</p>
       <h3><a href="/posts/{{ post.id }}">{{ post.title }}</a></h3>
-      <p class="kind">{{ post.type }} · {{ post.topic }} ·
-        {{ post.reply_count }} {{ "reply" if post.reply_count == 1 else "replies" }}</p>
+      <p class="preview">{{ post.body|truncate(160) }}</p>
       {{ byline(post) }}
+      <p class="replies"><a href="/posts/{{ post.id }}#replies">{{ post.reply_count }} {{ "reply" if post.reply_count == 1 else "replies" }}<span class="hidden-text"> to {{ post.title }}</span></a></p>
     </li>
     {% endfor %}
   </ul>

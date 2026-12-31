@@ -235,3 +235,24 @@ def test_summer_dates_use_new_york_daylight_time():
     # 04:30 UTC on July 1 is 00:30 in New York, not still June 30.
     when = datetime(2027, 7, 1, 4, 30, tzinfo=timezone.utc)
     assert web.day(when.timestamp()) == "Jul 1, 2027"
+
+
+def test_filters_start_closed_and_say_what_is_on(client, conn, ana, ben):
+    new_post(conn, ben, title="telos-data", topic="Data", type="Share work")
+    log_in(client)
+    plain = client.get("/board").text
+    assert '<details class="filters">' in plain and "Filter posts</summary>" in plain
+    assert "Showing:" not in plain and "Clear filters" not in plain
+    text = client.get("/board?type=Share+work&topic=Data&other=1").text
+    assert "Showing: Share work · Data · From other cohorts" in text
+    assert '<a href="/board">Clear filters</a>' in text
+    assert '<details class="filters">' in text  # stays closed, posts come first
+
+
+def test_each_post_has_a_short_preview_and_a_way_to_its_replies(client, conn, ana):
+    new_post(conn, ana, body="Start of it. " + "word " * 100 + "THE-END")
+    log_in(client)
+    board = client.get("/board").text
+    assert "Start of it." in board and "THE-END" not in board
+    assert '<a href="/posts/1#replies">0 replies<span class="hidden-text"> to Lunch</span></a>' in board
+    assert 'id="replies"' in client.get("/posts/1").text
