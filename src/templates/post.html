@@ -57,7 +57,7 @@
 {% if post.type == "Ask for help" and post.author_id == user.id and not post.closed_at %}
 <section>
   <h2>Finish this request</h2>
-  <p>Finishing moves it to the archive and stops new replies. It can't be undone.</p>
+  <p>Send any last reply first. Finishing moves it to the archive and stops new replies. It can't be undone.</p>
   {% if helpers %}
   <form method="post" action="/posts/{{ post.id }}/solve">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, Path, Request
 from fastapi.responses import RedirectResponse
 
 from src import posts
-from src.cleaning import Invalid
+from src.cleaning import Invalid, one_line
 from src.config import POST_TYPES, TOPICS
 from src.web import (LARGEST_ID, current_user, form_text, get_conn, not_found,
                      page)
@@ -180,7 +180,7 @@ def add_board_routes(app: FastAPI) -> None:
     def archive(request: Request, q: str = "",
                 user: sqlite3.Row = Depends(current_user),
                 conn: sqlite3.Connection = Depends(get_conn)):
-        q = q.strip()[:posts.MAX_TITLE]
+        q = one_line(q)[:posts.MAX_TITLE]  # tidied like saved text
         found = posts.list_posts(conn, user["id"], archived=True, search=q)
         return page(request, "archive.html", user=user, posts=found, q=q)
 

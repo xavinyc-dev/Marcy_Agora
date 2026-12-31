@@ -256,3 +256,51 @@ def test_archive_page_and_search(client, conn, ana, dee):
 def test_a_new_person_shows_no_count(client, conn, ana):
     log_in(client)
     assert "Helped" not in client.get(f"/office/{ana}").text
+
+
+def test_several_different_people_are_each_counted(client, conn, ana, dee, cal,
+                                                   staff, make_user):
+    ari = make_user("Ari Data", cohort="Artemis")
+    for asker in (dee, ari, cal, staff):
+        solve(conn, asker, ana, title=f"from {asker}")
+    assert posts.helped_count(conn, ana) == {"total": 4, "other_cohorts": 2}
+    log_in(client)
+    assert "Helped 4 people, 2 from other cohorts" in client.get(
+        f"/office/{ana}").text
+
+
+def test_anyone_logged_in_can_read_the_archive(client, conn, ana, dee):
+    solve(conn, ana, dee, title="Git rebase")
+    log_in(client, "dee.data@example.com")
+    assert "Git rebase" in client.get("/archive").text
+    assert client.get("/posts/1").status_code == 200
+
+
+def test_the_archive_is_last_closed_first_and_hides_deleted(conn, ana, dee):
+    first, _ = request_with_reply(conn, ana, dee, title="made first", now=1)
+    second, _ = request_with_reply(conn, ana, dee, title="made second", now=2)
+    posts.close_request(conn, second, ana, now=10)
+    posts.close_request(conn, first, ana, now=20)
+
+    def found(**filters):
+        return [p["title"] for p in posts.list_posts(conn, ana, archived=True,
+                                                     **filters)]
+
+    assert found() == ["made first", "made second"]
+    assert found(search="made docker") == []  # every word must match
+    posts.delete_post(conn, first, ana)
+    assert found() == ["made second"]
+
+
+def test_search_matches_accents_however_they_were_typed(client, conn, ana, dee):
+    solve(conn, ana, dee, title="Résumé review")
+    log_in(client)
+    # The same word with each accent sent as a separate character.
+    page = client.get("/archive", params={"q": "Re\u0301sume\u0301"}).text
+    assert "review</a>" in page
+
+
+def test_the_asker_is_told_to_reply_before_finishing(client, conn, ana, dee):
+    request_with_reply(conn, ana, dee)
+    log_in(client)
+    assert "Send any last reply first" in client.get("/posts/1").text
