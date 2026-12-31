@@ -3,6 +3,7 @@
 Each test gets its own temporary database (see conftest.py).
 """
 
+import html
 import sqlite3
 
 import pytest
@@ -451,6 +452,43 @@ def test_typed_html_is_shown_as_text(client, settings):
 # ----------------------------------------------------------------------
 # Messages on the pages
 # ----------------------------------------------------------------------
+
+
+def shown(response):
+    """The page's words as a reader sees them, with &#39; turned back into '."""
+    return html.unescape(response.text)
+
+
+def test_wrong_code_message_is_shown(client, settings):
+    """A wrong invite code is explained on the sign-up page."""
+    response = client.post("/signup", data=signup_form(settings, code="guess"))
+    assert response.status_code == 400
+    assert "That invite code isn't right." in shown(response)
+
+
+def test_duplicate_email_message_is_shown(client, conn, settings):
+    """A taken email is explained on the page, and the typed name is kept."""
+    sign_up(conn, settings)
+    response = client.post("/signup", data=signup_form(settings))
+    assert response.status_code == 400
+    assert "That email already has an account. Try logging in." in shown(response)
+    assert 'value="Ana"' in response.text
+
+
+def test_wrong_login_message_is_shown(client, conn, settings):
+    """A failed login says why, without saying which part was wrong."""
+    sign_up(conn, settings)
+    response = client.post(
+        "/login", data={"email": "ana@example.com", "password": "nope"})
+    assert "Wrong email or password." in shown(response)
+
+
+def test_blocked_signup_message_is_shown(client, settings):
+    """A paused sign-up tells the person to wait."""
+    for _ in range(5):
+        client.post("/signup", data=signup_form(settings, code="guess"))
+    response = client.post("/signup", data=signup_form(settings))
+    assert "Too many wrong tries. Please wait 15 minutes" in shown(response)
 
 
 def test_empty_form_shows_a_message(client):
