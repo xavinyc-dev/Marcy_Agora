@@ -108,10 +108,31 @@ def one_step(conn: sqlite3.Connection):
         raise
 
 
+# Columns added after a table already existed: (table, (name, definition)).
+ADDED_COLUMNS = [
+    ("posts", ("deleted_by", "INTEGER REFERENCES users(id)")),
+    ("posts", ("deleted_at", "REAL")),
+    ("replies", ("deleted_by", "INTEGER REFERENCES users(id)")),
+    ("replies", ("deleted_at", "REAL")),
+]
+
+
 def init(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     _split_names(conn)
     _rebuild_contacts(conn)
+    _add_columns(conn)
+
+
+def _add_columns(conn: sqlite3.Connection) -> None:
+    """Add any missing column, empty, without touching the rows."""
+    with one_step(conn):
+        for table, (name, definition) in ADDED_COLUMNS:
+            columns = [row["name"] for row in
+                       conn.execute(f"PRAGMA table_info({table})")]
+            if name not in columns:
+                conn.execute(
+                    f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
 
 
 def _split_names(conn: sqlite3.Connection) -> None:

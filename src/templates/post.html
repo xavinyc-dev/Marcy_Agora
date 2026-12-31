@@ -25,8 +25,8 @@
     <li id="reply-{{ reply.id }}">
       {{ byline(reply) }}
       <p class="written">{{ reply.body }}</p>
-      {% if reply.author_id == user.id or user.role == "staff" %}
-      <p><a href="/replies/{{ reply.id }}/delete">Delete reply<span class="hidden-text"> by {{ reply.first_name }} {{ reply.last_name }}</span></a></p>
+      {% if reply.author_id == user.id or post.author_id == user.id or user.role == "staff" %}
+      <p><a href="/replies/{{ reply.id }}/delete">{{ "Delete" if reply.author_id == user.id else "Remove" }} reply<span class="hidden-text"> by {{ reply.first_name }} {{ reply.last_name }}</span></a></p>
       {% endif %}
     </li>
     {% endfor %}

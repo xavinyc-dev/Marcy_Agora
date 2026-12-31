@@ -1,12 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Delete {{ what }}{% endblock %}
+{% set verb = verb or "Delete" %}
+{% block title %}{{ verb }} {{ what }}{% endblock %}
 {% block content %}
-<h1>Delete this {{ what }}?</h1>
+{% set verb = verb or "Delete" %}
+<h1>{{ verb }} this {{ what }}?</h1>
 <p class="written quote">{{ text }}</p>
 <p>It will disappear from the Post Board for everyone. This can't be undone.</p>
 <form method="post" action="{{ action }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <button>Delete {{ what }}</button>
+  <button>{{ verb }} {{ what }}</button>
 </form>
 <p><a href="{{ back }}">Keep it</a></p>
 {% endblock %}

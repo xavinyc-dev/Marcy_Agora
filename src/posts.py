@@ -97,30 +97,40 @@ def add_reply(conn: sqlite3.Connection, post_id: int, author_id: int,
 
 # --- Removing ---
 
-# The author may remove their own; staff may remove anything. The role is read
-# from the database here, never taken from the request.
+# The role and post ownership are read from the database here, never taken
+# from the request. Authors may remove their own things and staff anything.
 _MAY_REMOVE = ("(author_id = :user OR EXISTS "
                "(SELECT 1 FROM users WHERE id = :user AND role = 'staff'))")
+# A reply may also be removed by whoever wrote the post it is on.
+_MAY_REMOVE_REPLY = (
+    f"({_MAY_REMOVE} OR EXISTS (SELECT 1 FROM posts WHERE posts.id = "
+    "replies.post_id AND posts.author_id = :user))")
+# Who removed it and when. COALESCE keeps the first answer if pressed twice.
+_REMOVE = ("SET deleted = 1, deleted_by = COALESCE(deleted_by, :user), "
+           "deleted_at = COALESCE(deleted_at, :now)")
 
 
 # Removing something already removed counts as done, so that pressing Delete
 # twice doesn't look like a failure.
-def delete_post(conn: sqlite3.Connection, post_id: int, user_id: int) -> bool:
+def delete_post(conn: sqlite3.Connection, post_id: int, user_id: int,
+                now: float | None = None) -> bool:
+    values = {"id": post_id, "user": user_id,
+              "now": time.time() if now is None else now}
     with conn:
         cursor = conn.execute(
-            f"UPDATE posts SET deleted = 1 WHERE id = :id AND {_MAY_REMOVE}",
-            {"id": post_id, "user": user_id})
+            f"UPDATE posts {_REMOVE} WHERE id = :id AND {_MAY_REMOVE}", values)
     return cursor.rowcount == 1
 
 
-def delete_reply(conn: sqlite3.Connection, reply_id: int,
-                 user_id: int) -> int | None:
-    """The id of the post the reply was on, or None if nothing was allowed."""
+def delete_reply(conn: sqlite3.Connection, reply_id: int, user_id: int,
+                 now: float | None = None) -> int | None:
+    """The id of the post the reply was on, or None if it wasn't allowed."""
+    values = {"id": reply_id, "user": user_id,
+              "now": time.time() if now is None else now}
     with conn:
         rows = conn.execute(
-            f"UPDATE replies SET deleted = 1 WHERE id = :id AND {_MAY_REMOVE} "
-            "RETURNING post_id",
-            {"id": reply_id, "user": user_id}).fetchall()
+            f"UPDATE replies {_REMOVE} WHERE id = :id AND {_MAY_REMOVE_REPLY} "
+            "RETURNING post_id", values).fetchall()
     return rows[0]["post_id"] if rows else None
 
 
@@ -128,11 +138,9 @@ def get_removable_reply(conn: sqlite3.Connection, reply_id: int,
                         user_id: int) -> sqlite3.Row | None:
     """A visible reply this person may remove, for the "are you sure?" page."""
     return conn.execute(
-        "SELECT replies.id, replies.post_id, replies.body FROM replies "
-        "JOIN posts ON posts.id = replies.post_id AND posts.deleted = 0 "
-        "WHERE replies.id = :id AND replies.deleted = 0 AND (replies.author_id "
-        "= :user OR EXISTS (SELECT 1 FROM users WHERE id = :user "
-        "AND role = 'staff'))",
+        "SELECT id, post_id, author_id, body FROM replies WHERE id = :id "
+        f"AND deleted = 0 AND {_MAY_REMOVE_REPLY} AND EXISTS (SELECT 1 FROM "
+        "posts WHERE posts.id = replies.post_id AND posts.deleted = 0)",
         {"id": reply_id, "user": user_id}).fetchone()
 
 

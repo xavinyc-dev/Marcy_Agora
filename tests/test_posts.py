@@ -160,12 +160,6 @@ def test_a_fellow_cannot_delete_someone_elses(conn, ana, ben):
     assert len(posts.get_post(conn, post)["replies"]) == 1
 
 
-def test_post_owner_cannot_delete_another_persons_reply(conn, ana, ben):
-    post = new_post(conn, ana)
-    reply = posts.add_reply(conn, post, ben, "Ben's")
-    assert not posts.delete_reply(conn, reply, ana)
-
-
 def test_staff_can_remove_anything(conn, ana, staff):
     post = new_post(conn, ana)
     reply = posts.add_reply(conn, post, ana, "rude")
@@ -204,3 +198,41 @@ def test_two_clicks_at_once_reply_once(conn, settings, ana):
                       lambda c: posts.add_reply(c, post, ana, "Yes"),
                       table="replies")
     assert len(posts.get_post(conn, post)["replies"]) == 1
+
+
+# --- Removing replies on your own post ---
+
+def removal_record(conn, table="replies"):
+    return conn.execute(
+        f"SELECT deleted, deleted_by, deleted_at FROM {table}").fetchone()
+
+
+def test_post_owner_can_remove_a_reply_and_it_is_recorded(conn, ana, ben):
+    post = new_post(conn, ana)
+    reply = posts.add_reply(conn, post, ben, "Ben's")
+    assert posts.delete_reply(conn, reply, ana, now=5000) == post
+    assert posts.get_post(conn, post)["replies"] == []
+    row = removal_record(conn)
+    assert tuple(row) == (1, ana, 5000)
+    assert conn.execute("SELECT body, author_id FROM replies").fetchone()[:] == ("Ben's", ben)
+
+
+def test_owning_a_post_gives_no_power_on_other_posts(conn, ana, ben, make_user):
+    cal = make_user("Cal Same", cohort="Allagi")
+    new_post(conn, ana, title="Ana's")
+    bens = new_post(conn, ben, title="Ben's")
+    reply = posts.add_reply(conn, bens, cal, "on Ben's post")
+    assert posts.delete_reply(conn, reply, ana) is None
+    assert posts.get_removable_reply(conn, reply, ana) is None
+    assert removal_record(conn)["deleted"] == 0
+
+
+def test_removing_again_keeps_the_first_record(conn, ana, ben, staff):
+    post = new_post(conn, ana)
+    reply = posts.add_reply(conn, post, ben, "x")
+    posts.delete_reply(conn, reply, ana, now=10)
+    posts.delete_reply(conn, reply, staff, now=20)
+    posts.delete_post(conn, post, staff, now=30)
+    posts.delete_post(conn, post, ana, now=40)
+    assert tuple(removal_record(conn)) == (1, ana, 10)
+    assert tuple(removal_record(conn, "posts")) == (1, staff, 30)

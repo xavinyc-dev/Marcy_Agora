@@ -664,3 +664,21 @@ def test_signup_boxes_never_cut_text_short(client):
     for name in ("first_name", "last_name", "alumni_cohort"):
         box = page.split(f'name="{name}"')[1].split(">")[0]
         assert "maxlength" not in box
+
+
+def test_board_tables_from_before_gain_the_new_columns(tmp_path):
+    """A database made by the last version keeps its rows."""
+    conn = db.connect(str(tmp_path / "m3.db"))
+    db.init(conn)
+    for table, column in db.ADDED_COLUMNS:
+        conn.execute(f"ALTER TABLE {table} DROP COLUMN {column[0]}")
+    conn.execute("INSERT INTO users (email, password_hash, first_name, last_name, role) "
+                 "VALUES ('a@example.com', 'x', 'Ana', 'Test', 'staff')")
+    conn.execute("INSERT INTO posts (author_id, type, title, body, topic, created_at) "
+                 "VALUES (1, 'Social', 'Kept', 'Body', 'Other', 1)")
+    conn.commit()
+    db.init(conn)
+    db.init(conn)  # starting again changes nothing
+    row = conn.execute("SELECT * FROM posts").fetchone()
+    assert (row["title"], row["deleted_by"], row["deleted_at"]) == ("Kept", None, None)
+    conn.close()

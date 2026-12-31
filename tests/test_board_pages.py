@@ -256,3 +256,27 @@ def test_each_post_has_a_short_preview_and_a_way_to_its_replies(client, conn, an
     assert "Start of it." in board and "THE-END" not in board
     assert '<a href="/posts/1#replies">0 replies<span class="hidden-text"> to Lunch</span></a>' in board
     assert 'id="replies"' in client.get("/posts/1").text
+
+
+def test_post_owner_removes_a_reply_after_confirming(client, conn, ana, ben):
+    post = new_post(conn, ana)
+    posts.add_reply(conn, post, ben, "Rude words")
+    log_in(client)
+    text = client.get("/posts/1").text
+    assert 'href="/replies/1/delete">Remove reply' in text
+    confirm = client.get("/replies/1/delete").text
+    assert "Remove this reply?" in confirm and "Rude words" in confirm
+    assert len(posts.get_post(conn, post)["replies"]) == 1
+    done = client.post("/replies/1/delete")
+    assert done.headers["location"] == "/posts/1?saved=reply_removed"
+    after = client.get(done.headers["location"]).text
+    assert "Reply removed." in after and "Rude words" not in after
+
+
+def test_a_bystander_gets_no_remove_link(client, conn, ana, ben, make_user):
+    cal = make_user("Cal Same", cohort="Allagi")
+    post = new_post(conn, ana)
+    posts.add_reply(conn, post, cal, "hi")
+    as_ben(client)
+    assert "/replies/1/delete" not in client.get("/posts/1").text
+    assert client.post("/replies/1/delete").status_code == 404
