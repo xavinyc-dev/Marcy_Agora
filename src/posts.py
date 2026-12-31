@@ -142,6 +142,9 @@ _MAY_REMOVE = ("(author_id = :user OR EXISTS "
 _MAY_REMOVE_REPLY = (
     f"({_MAY_REMOVE} OR EXISTS (SELECT 1 FROM posts WHERE posts.id = "
     "replies.post_id AND posts.author_id = :user))")
+# A reply on a deleted post is already out of reach, so it can't be removed.
+_ON_VISIBLE_POST = ("EXISTS (SELECT 1 FROM posts WHERE posts.id = "
+                    "replies.post_id AND posts.deleted = 0)")
 # Who removed it and when, written only the first time. The CASE sees the row
 # as it was before this update, so pressing twice changes nothing.
 _REMOVE = ("SET deleted = 1, "
@@ -169,7 +172,7 @@ def delete_reply(conn: sqlite3.Connection, reply_id: int, user_id: int,
     with conn:
         rows = conn.execute(
             f"UPDATE replies {_REMOVE} WHERE id = :id AND {_MAY_REMOVE_REPLY} "
-            "RETURNING post_id", values).fetchall()
+            f"AND {_ON_VISIBLE_POST} RETURNING post_id", values).fetchall()
     return rows[0]["post_id"] if rows else None
 
 
@@ -178,8 +181,7 @@ def get_removable_reply(conn: sqlite3.Connection, reply_id: int,
     """A visible reply this person may remove, for the "are you sure?" page."""
     return conn.execute(
         "SELECT id, post_id, author_id, body FROM replies WHERE id = :id "
-        f"AND deleted = 0 AND {_MAY_REMOVE_REPLY} AND EXISTS (SELECT 1 FROM "
-        "posts WHERE posts.id = replies.post_id AND posts.deleted = 0)",
+        f"AND deleted = 0 AND {_MAY_REMOVE_REPLY} AND {_ON_VISIBLE_POST}",
         {"id": reply_id, "user": user_id}).fetchone()
 
 

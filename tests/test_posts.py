@@ -307,3 +307,11 @@ def test_something_removed_before_records_began_stays_unknown(conn, ana, staff):
         conn.execute("UPDATE posts SET deleted = 1")
     assert posts.delete_post(conn, post, staff, now=99)
     assert tuple(removal_record(conn, "posts")) == (1, None, None)
+
+
+def test_a_reply_on_a_deleted_post_cannot_be_removed(conn, ana, ben):
+    post = new_post(conn, ana)
+    reply = posts.add_reply(conn, post, ben, "x")
+    posts.delete_post(conn, post, ana)
+    assert posts.delete_reply(conn, reply, ben) is None
+    assert tuple(removal_record(conn)) == (0, None, None)
