@@ -1,27 +1,19 @@
 # AI Tool and Model Comparison
 
-> **DELETE THIS BOX:** Interviewers ask "Which AI tool did you use, and why that one?" Answer with what **you saw on this project**, not marketing claims.
->
-> - Compare **at least two** tools or models you actually tried on a real task from this project. For example: Claude Sonnet vs. Claude Opus, Claude vs. ChatGPT, ChatGPT vs. Gemini, Claude Code vs. Cursor.
-> - Give them the **same or similar task** so the comparison is fair.
-> - Only write what you observed. "It felt faster" is fine if you say how you noticed. Don't copy benchmark numbers you didn't check.
-> - Delete the example row and these boxes when you're done.
-
 ## What I compared
 
-**The task I gave each one:** [e.g., "Write a function that groups log errors by type and counts them, plus three tests."]
+**The task I gave each one:** Each had a different job, not the same task. This is a limitation: it doesn't show that one is better than another at the same work.
 
 | Tool / model | What I used it for | What worked | What didn't | Speed, cost or limits I noticed |
 |---|---|---|---|---|
-| *Example (delete): Claude Sonnet* | *Day-to-day building: functions, tests, small fixes* | *Followed my spec; kept changes small* | *Once added a library I didn't ask for* | *Fast enough to iterate; fine on the free or team plan* |
-| *Example (delete): Claude Opus* | *Planning the architecture; one hard bug* | *Caught an edge case in my plan I'd missed* | *Overkill for small edits* | *Slower; I used it only for planning* |
-| [Tool / model 1] | [...] | [...] | [...] | [...] |
-| [Tool / model 2] | [...] | [...] | [...] | [...] |
+| ChatGPT | Project planning, prompt development, design feedback, technical explanation and documentation guidance | It helped me turn my hallway vision into appropriate Claude Code prompts to get what I wanted across, established the Sonnet/Opus workflow, and helped me understand the flow and technical aspects of the system | Some recommendations needed correction. It incorrectly said my Mermaid chart was missing the `G --> H` connection. I checked the actual file and pointed out that the connection was already there. ChatGPT checked again and corrected its recommendation | Speed and cost not measured |
+| Claude Sonnet | Tasked to build the app in small approved steps | With milestones small and clearly planned, Sonnet can easily be used as the coding model, with balanced capability, speed and cost. It wrote tests and code, and explained all changes made | It missed length limits, left gaps in the password check, and gave outdated instructions at certain points | Speed and cost not measured |
+| Claude Opus | Independent reviewer to get a fresh new look at what Sonnet built, to catch problems and anything needing fixing. It also did mockup and planning work | It's positioned as the stronger model for complex reasoning, so it hunts for what Sonnet and I miss. It found real gaps in the code Sonnet had already written and raised them for Sonnet to fix | It lost the hallway passages in the mockup. Two reviews of the same accounts code found different things | Speed and cost not measured. The configured reviewer had read-only tools, so it could not run tests or change files |
 
 ## What I chose and why
 
-[2–4 sentences. e.g., "I used Sonnet for most of the build because it was quick and stuck to my spec. I switched to Opus when I needed a plan for the whole project or was stuck on a bug for more than 20 minutes. I'd keep that split on a bigger project."]
+I chose GPT to help organize my ideas, develop prompts for Claude Code and understand more about the technical concepts I am implementing. I could discuss the design decisions and ask questions before authorizing changes to my application. I chose Sonnet as my main development model because I wanted each feature to be built according to the approved requirements and coding standards. I divided the project into milestones so I could review each feature, test its functionality, and request corrections before moving forward. I used Opus to provide an independent review of the implementation. Sonnet could write code, create tests, address findings and explain changes. Opus is there to review, so the code got a second look from a reviewer that hadn't written it. It assesses authentication, database integrity and security. It reviews issues that the initial implementation and tests missed, such as missing input limits, invisible name characters and weaknesses in the password checks. I retained control over requirements, design decisions, milestone approvals and publishing. Each model supported a different part of the workflow.
 
 ## When I'd choose differently
 
-[1–2 sentences. e.g., "If the project handled private client data, I'd use only tools my employer approves and never paste real records into a chat."]
+I would use Sonnet directly for small, well-defined changes. I would consider Opus for difficult security, database or architecture problems. I would use ChatGPT for planning, explaining unfamiliar concepts and reviewing options. For sensitive client information, I would first check which AI tools the organization permits.
