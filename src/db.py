@@ -87,6 +87,13 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at REAL NOT NULL      -- seconds since 1970
 );
 
+-- One profile picture per person, already checked and re-saved as a JPEG.
+CREATE TABLE IF NOT EXISTS photos (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    image      BLOB NOT NULL,
+    updated_at REAL NOT NULL  -- seconds since 1970
+);
+
 CREATE TABLE IF NOT EXISTS failed_tries (
     key      TEXT NOT NULL,  -- what is limited, e.g. 'email:<email>'
     tried_at REAL NOT NULL   -- seconds since 1970

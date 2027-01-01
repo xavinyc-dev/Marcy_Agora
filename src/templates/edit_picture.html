@@ -1,0 +1,19 @@
+{% extends "edit_base.html" %}
+{% from "_avatar.html" import avatar %}
+{% block section_title %}Picture{% endblock %}
+{% block form %}
+  <h2>Picture</h2>
+  {{ avatar(user.id, user.first_name, user.last_name, photo, large=True, describe="Your current picture") }}
+  {% if not photo %}<p>You haven't added a picture, so people see your initials.</p>{% endif %}
+  <form method="post" action="/office/picture" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="picture">Choose a picture</label>
+    <input id="picture" name="picture" type="file" accept="image/jpeg,image/png,image/webp" required
+      aria-describedby="picture-help{% if errors.picture %} picture-error{% endif %}"
+      {% if errors.picture %}aria-invalid="true"{% endif %}>
+    <p class="help" id="picture-help">JPEG, PNG or WebP, up to 5 MB. A square is cut from the middle. Location and other hidden details are removed. Everyone logged in can see it.</p>
+    {% if errors.picture %}<p class="field-error" id="picture-error">{{ errors.picture }}</p>{% endif %}
+    <button>{{ "Replace picture" if photo else "Upload picture" }}</button>
+  </form>
+  {% if photo %}<p><a href="/office/picture/delete">Remove picture</a></p>{% endif %}
+{% endblock %}

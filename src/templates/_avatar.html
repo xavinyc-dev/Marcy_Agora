@@ -1,0 +1,6 @@
+{# A person's picture, or their initials. By default it is decoration, because
+   their name is written beside it; `describe` is for where it stands alone. #}
+{% macro avatar(user_id, first, last, photo, large=False, describe="") %}
+{% if photo %}<img class="avatar{{ ' large' if large }}" src="/photos/{{ user_id }}" alt="{{ describe }}" width="{{ 128 if large else 40 }}" height="{{ 128 if large else 40 }}" loading="lazy">
+{% else %}<span class="avatar{{ ' large' if large }}" aria-hidden="true">{{ first[:1] }}{{ last[:1] }}</span>{% endif %}
+{% endmacro %}

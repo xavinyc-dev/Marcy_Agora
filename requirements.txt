@@ -4,6 +4,7 @@ uvicorn==0.58.0
 jinja2==3.1.6
 python-multipart==0.0.37
 itsdangerous==2.2.0
+pillow==13.0.0  # checks and re-saves profile pictures
 python-dotenv==1.2.5
 tzdata==2026.6; sys_platform == "win32"  # time zones; macOS and Linux have their own
 

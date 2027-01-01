@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "_avatar.html" import avatar %}
 {% set person = office.user %}
 {% set mine = person.id == user.id %}
 {% block title %}{{ person.first_name }} {{ person.last_name }}{% endblock %}
 {% block content %}
+{{ avatar(person.id, person.first_name, person.last_name, person.photo, large=True, describe="Picture of " ~ person.first_name ~ " " ~ person.last_name) }}
 <h1>{{ person.first_name }} {{ person.last_name }}</h1>
 <p class="kind">{{ role_title(person.role, person.cohort) }}{% if person.cohort %} · {{ person.cohort }}{% endif %}</p>
 {% if helped.total %}<p class="ask"><strong>Helped {{ helped.total }} {{ "person" if helped.total == 1 else "people" }}{% if person.cohort %}, {{ helped.other_cohorts }} from other cohorts{% endif %}</strong></p>{% endif %}

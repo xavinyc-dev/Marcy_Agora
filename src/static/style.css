@@ -58,6 +58,19 @@ section { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #ccc; }
 header a, .actions a, main > p > a, h2 > a {
   display: inline-flex; align-items: center; min-height: 44px; min-width: 44px;
 }
+/* Pictures and initials: the same round size everywhere. */
+.avatar {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  width: 2.5rem; height: 2.5rem; margin-right: 0.5rem; vertical-align: middle;
+  border-radius: 50%; object-fit: cover; background: #e8e8e8; color: #161717;
+  font: 600 0.875rem/1 Inter, system-ui, sans-serif;
+}
+.avatar.large { width: 8rem; height: 8rem; font-size: 2.25rem; }
+/* A long author line wraps beside the picture, not under it. */
+.by { min-height: 2.5rem; padding-left: 3rem; }
+.by .avatar { margin-left: -3rem; }
+input[type="file"] { padding: 0.5rem 0; border: 0; }
+input[type="file"][aria-invalid="true"] { padding: 0.5rem; border: 3px solid #161717; }
 .written { white-space: pre-wrap; } /* keep the lines the person typed */
 .entries { list-style: none; margin: 0; padding: 0; }
 .entries li { padding: 0.75rem 0; border-bottom: 1px solid #ddd; }

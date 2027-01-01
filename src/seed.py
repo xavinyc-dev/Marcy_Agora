@@ -26,6 +26,7 @@ TABLES = ("users", "office_items", "contacts", "posts", "replies")
 MARKER = "demo_seed"
 # A file with any other table belongs to something else.
 KNOWN_TABLES = {*TABLES, MARKER, "failed_tries", "sessions",
+                "photos",
                 "sqlite_sequence"}
 START_AGAIN = (f"If you don't need this file, rename {DEMO_DB} to a name you "
                "haven't used, such as demo-old.db, and run this again.")

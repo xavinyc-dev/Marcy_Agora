@@ -1,11 +1,24 @@
 """Limits how big a request can be, and names the headers browsers obey."""
 
-from starlette.responses import PlainTextResponse
+from starlette.responses import HTMLResponse, PlainTextResponse
 
-# Far more than the longest form needs. Picture uploads, when they are built,
-# will get a larger limit for their own address only.
+# Far more than the longest form needs.
 MAX_BODY = 1024 * 1024
 TOO_BIG = "That was too much to send. Go back, shorten it and try again."
+# Picture uploads, and only those, may be bigger: a 5 MB file and its wrapping.
+UPLOAD_PATH = "/office/picture"
+MAX_UPLOAD = 6 * 1024 * 1024
+# A fixed page with a way back: phone photos are often this big.
+UPLOAD_TOO_BIG = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Picture too large</title><link rel="stylesheet" href="/static/style.css">
+</head><body><main>
+<h1>That picture is too large</h1>
+<p>Pictures can be up to 5 MB. Nothing was changed.</p>
+<p><a href="/office/edit/picture">Choose a smaller picture</a></p>
+</main></body></html>
+"""
 
 HEADERS = {
     # Don't guess what a file is; use the type we say.
@@ -41,9 +54,12 @@ class BodyLimit:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        refuse = PlainTextResponse(TOO_BIG, status_code=413)
+        most, message, kind = self.max_bytes, TOO_BIG, PlainTextResponse
+        if scope.get("method") == "POST" and scope["path"] == UPLOAD_PATH:
+            most, message, kind = MAX_UPLOAD, UPLOAD_TOO_BIG, HTMLResponse
+        refuse = kind(message, status_code=413)
         declared = dict(scope["headers"]).get(b"content-length", b"")
-        if declared.isdigit() and int(declared) > self.max_bytes:
+        if declared.isdigit() and int(declared) > most:
             return await refuse(scope, receive, send)
 
         body, more = bytearray(), True
@@ -55,7 +71,7 @@ class BodyLimit:
                 gave_up = PlainTextResponse("", status_code=400)
                 return await gave_up(scope, receive, send)
             body += message.get("body", b"")
-            if len(body) > self.max_bytes:
+            if len(body) > most:
                 return await refuse(scope, receive, send)
             more = message.get("more_body", False)
 

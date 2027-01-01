@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_avatar.html" import avatar %}
 {% block title %}Community Directory{% endblock %}
 {% block content %}
 <h1>Community Directory</h1>
@@ -7,7 +8,8 @@
 <ul class="entries">
   {% for person in people %}
   <li>
-    <h2><a href="/office/{{ person.id }}">{{ person.first_name }} {{ person.last_name }}</a></h2>
+    <h2>{{ avatar(person.id, person.first_name, person.last_name, person.photo) }}
+      <a href="/office/{{ person.id }}">{{ person.first_name }} {{ person.last_name }}</a></h2>
     <p class="kind">{{ role_title(person.role, person.cohort) }}{% if person.cohort %} · {{ person.cohort }}{% endif %}</p>
     {% if person.ask_me %}<p><strong>Ask me about</strong> {{ person.ask_me }}</p>{% endif %}
   </li>

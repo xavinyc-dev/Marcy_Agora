@@ -27,7 +27,8 @@ class Closed(ValueError):
 
 
 # The author details shown beside every post and reply.
-_AUTHOR = "users.first_name, users.last_name, users.role, users.cohort"
+_AUTHOR = ("users.first_name, users.last_name, users.role, users.cohort, "
+           "(SELECT updated_at FROM photos WHERE user_id = users.id) AS photo")
 
 
 # --- Writing ---

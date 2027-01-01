@@ -390,7 +390,8 @@ def delete_item(conn: sqlite3.Connection, user_id: int, item_id: int) -> bool:
 def get_office(conn: sqlite3.Connection, user_id: int) -> dict | None:
     """What anyone logged in may see. Never the login email or password hash."""
     user = conn.execute(
-        "SELECT id, first_name, last_name, role, cohort, intro, ask_me "
+        "SELECT id, first_name, last_name, role, cohort, intro, ask_me, "
+        "(SELECT updated_at FROM photos WHERE user_id = users.id) AS photo "
         "FROM users WHERE id = ?", (user_id,)).fetchone()
     if user is None:
         return None
@@ -428,8 +429,9 @@ def list_people(conn: sqlite3.Connection, viewer_id: int) -> list[dict]:
                         (viewer_id,)).fetchone()
     mine = cohort_key(mine["cohort"] if mine else None)
     people = [dict(row) for row in conn.execute(
-        "SELECT id, first_name, last_name, role, cohort, ask_me FROM users "
-        "WHERE id != ?", (viewer_id,))]
+        "SELECT id, first_name, last_name, role, cohort, ask_me, "
+        "(SELECT updated_at FROM photos WHERE user_id = users.id) AS photo "
+        "FROM users WHERE id != ?", (viewer_id,))]
 
     def order(person):
         theirs = cohort_key(person["cohort"])

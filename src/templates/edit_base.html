@@ -7,6 +7,7 @@
 <p><a href="/office/{{ user.id }}">View My Office</a></p>
 <nav class="tabs" aria-label="Edit My Office">
   {% for key, path, name in [("about", "/office/edit", "About you"),
+                             ("picture", "/office/edit/picture", "Picture"),
                              ("skills", "/office/edit/skills", "Skills and interests"),
                              ("contacts", "/office/edit/contacts", "Contact details")] %}
   <a href="{{ path }}" {% if section == key %}aria-current="page"{% endif %}>{{ name }}</a>

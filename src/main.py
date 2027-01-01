@@ -12,6 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from src import auth, csrf, db, offices, posts, security, sessions
 from src.board_pages import add_board_routes
+from src.photo_pages import add_photo_routes
 from src.config import COHORTS, Settings, load_settings
 from src.web import (HERE, LARGEST_ID, current_user, form_text, get_conn,
                      not_found, page)
@@ -75,7 +76,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     def bad_address(request: Request, error: RequestValidationError):
-        # Only the numbers in an address are checked this way, e.g. /office/abc.
+        # For a bad number in an address, e.g. /office/abc. A hand-made upload
+        # that sends text instead of a file ends up here too.
         return page(request, "error.html", 404, title="Page not found")
 
     def signup_page(request, status=200, error="", **typed):
@@ -144,6 +146,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     add_office_routes(app)
     add_board_routes(app)
+    add_photo_routes(app)
     return app
 
 

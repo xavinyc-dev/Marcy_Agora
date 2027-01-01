@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Remove picture{% endblock %}
+{% block content %}
+<h1>Remove your picture?</h1>
+<p>People will see your initials instead. You can upload another picture later.</p>
+<form method="post" action="/office/picture/delete">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button>Remove picture</button>
+</form>
+<p><a href="/office/edit/picture">Keep it</a></p>
+{% endblock %}

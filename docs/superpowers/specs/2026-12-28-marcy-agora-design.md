@@ -198,17 +198,17 @@ Fixed January 1 (security review):
 
 - A try is counted before it is checked, so simultaneous guesses can't pass the limit. Login allows 5 wrong tries per email and address, 20 per email and 50 per address in 15 minutes.
 - Logins are rows in a `sessions` table. Logout deletes the row, a login ends after 14 days, and a cookie from another database doesn't work.
-- Weak `SECRET_KEY` and invite codes are refused at start. Requests over 1 MB are refused before forms are read. Picture uploads, not built yet, will get a larger limit on their own address.
+- Weak `SECRET_KEY` and invite codes are refused at start. Requests over 1 MB are refused before forms are read; the picture upload address alone allows 6 MB.
 - Security headers on pages, files and refusals (an unexpected server error is a bare message without them). `APP_ENV=production` makes the cookie HTTPS-only.
 
 Edge cases noted for later:
 
 - A forgotten password can't be reset. The owner wants this added.
 - Email addresses aren't checked, so someone with a code could use another person's.
-- Staff can't remove an abusive account, and there are no community rules yet.
+- Staff can't remove an abusive account or someone's picture, and there are no community rules yet. Staff removal of pictures waits for a separate talk about moderation (owner, January 1).
 - A leaked invite code is changed in `.env`, followed by a restart. Accounts already made remain.
 - Alumni type their cohort, so different spellings count as different cohorts. Settle before counting cross-cohort help.
-- Two people can have the same name. Cohort tells them apart until there are pictures.
+- Two people can have the same name. Cohort and pictures tell them apart.
 - All-capital initials such as TJ are saved as Tj at sign-up. Editing the name keeps the capitals as typed, so people can correct this.
 - There is no filter for offensive words. Skipped for the demo; reconsider with real users.
 - Accounts made before a rule was added aren't rechecked.

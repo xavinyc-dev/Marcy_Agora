@@ -224,3 +224,5 @@ Milestone 4; then demo data and a basic README (Task 5); profile pictures; the h
 ### Stop here
 
 The owner uses it, follows one click from page to database, breaks `helped_count` and watches a test fail, explains it back, and writes the `ai/` notes in their own words. Piece 2 gets its own plan.
+
+**Profile pictures (owner, January 1):** one per person in a `photos` table (`user_id`, `image`, `updated_at`), stored as a re-saved 512 by 512 JPEG. Rules in `src/photos.py`, pages in `src/photo_pages.py`. JPEG, PNG or WebP, 5 MB, 10,000 pixels a side and 50 million in all; 6 MB for the upload request only. Owners replace or remove their own; staff removal is deferred.

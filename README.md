@@ -4,12 +4,12 @@ A private social campus for Marcy fellows, staff and alumni, where your office i
 
 **Marcy Agora is a personal fellowship project. It is not an official Marcy Lab School product.**
 
-Built so far: accounts, offices, a Community Directory and a Post Board. The hallway from the approved design, profile pictures and campus-wide search are not built yet. Every person in the demo data and tests is made up.
+Built so far: accounts, offices with profile pictures, a Community Directory and a Post Board. The hallway from the approved design and campus-wide search are not built yet. Every person in the demo data and tests is made up.
 
 ## What you can do
 
 1. **Sign up** with an invite code. The code decides whether you are a fellow, alumni or staff.
-2. **Set up My Office:** an introduction, an "Ask me about" line, contacts, and up to 8 skills and interests.
+2. **Set up My Office:** a picture, an introduction, an "Ask me about" line, contacts, and up to 8 skills and interests.
 3. **Browse the Community Directory** to find people, with other cohorts listed first.
 4. **Use the Post Board:** ask for help, share work or a resource, or post something social, and reply.
 5. **Finish a help request:** on your own open request, choose who helped and press **Mark solved**, or close it without a helper. It moves to the Archive, and the helper's office shows how many people they have helped.
@@ -144,15 +144,17 @@ This project runs locally. **Do not host it with real people's information yet**
 
 ### Security: what is done and what is not
 
-Done: hashed passwords, limits on guessing, logins that end on the server at logout, form tokens, a request size limit, and security headers. A login lasts 14 days at most.
+Done: hashed passwords, limits on guessing, logins that end on the server at logout, form tokens, request size limits, security headers, and checked, re-saved profile pictures that only people who are logged in can see. A login lasts 14 days at most.
 
 Not done, and needed before real use:
 
 - Password reset, account recovery, changing a password and email checks.
+- Staff removing someone else's picture. An owner can replace or remove their own; for anything else, whoever runs the app has to delete the row from `photos`.
 - Disabling or deleting an account, and ending all of one person's logins.
 - Stronger password-hash settings, stored with each hash so old passwords keep working.
 - A retention rule for removed posts and replies (hidden, not erased), failed-login records and server logs.
-- Hosting: HTTPS, a proxy that passes on visitors' real addresses (without them, everyone shares one address, so a few wrong tries by anyone can block sign-up and login for all), private storage, encrypted backups with a tested restore, and deleting rows from `sessions` after a restore.
+- Removing a picture deletes its row, but its bytes can stay in unused space in the database file until it is reused.
+- Hosting: connection and time limits, a memory check with the largest allowed pictures, HTTPS, a proxy that passes on visitors' real addresses (without them, everyone shares one address, so a few wrong tries by anyone can block sign-up and login for all), private storage, encrypted backups with a tested restore, and deleting rows from `sessions` after a restore.
 - People on one network, such as a campus, share an address: 50 wrong logins from it in 15 minutes pause login for all of them (5 wrong invite codes pause sign-up). People already logged in are not affected.
 - No limit on how many accounts a leaked invite code can make, or on how much one account can post.
 - Marcy's permission and community rules.
@@ -164,6 +166,8 @@ pytest
 ```
 
 The tests use temporary databases. One `StarletteDeprecationWarning` about `httpx` is expected; it does not fail any test.
+
+Profile pictures accept JPEG, PNG or WebP up to 5 MB. Pictures made on a wide-colour screen may look slightly less vivid, because colour profiles are removed with the other hidden details.
 
 ---
 
@@ -221,6 +225,8 @@ Marcy_Agora/
 │   ├── db.py              # Tables and connection
 │   ├── auth.py            # Accounts and passwords
 │   ├── offices.py         # Profiles, contacts and skills
+│   ├── photos.py          # Checks, re-saves and stores profile pictures
+│   ├── photo_pages.py     # Picture upload, removal and viewing pages
 │   ├── posts.py           # Posts, replies, solving and the helped count
 │   ├── cleaning.py        # Tidies typed text
 │   ├── csrf.py            # Stops other sites sending forms
