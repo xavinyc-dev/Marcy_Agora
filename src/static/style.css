@@ -20,6 +20,7 @@ header {
 .brand { font-family: Newsreader, Georgia, serif; font-size: 1.25rem; text-decoration: none; }
 nav { display: flex; gap: 1rem; margin-right: auto; }
 main { max-width: 34rem; margin: 0 auto; padding: 1rem; }
+footer { max-width: 34rem; margin: 2rem auto 0; padding: 0 1rem 1rem; color: #555; font-size: 0.875rem; }
 label { display: block; margin-top: 1rem; font-weight: 600; }
 input, select, textarea, button {
   font: inherit;

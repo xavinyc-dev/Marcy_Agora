@@ -136,3 +136,21 @@ def test_outside_links_open_in_a_new_tab(client, conn, ana):
         assert 'target="_blank"' in tag and 'rel="noopener noreferrer"' in tag
         assert "opens in a new tab" in rest.split("</a>")[0]
     assert text.count('target="_blank"') == 2  # not email or Agora's own links
+
+
+NOTICE = ("Marcy Agora is a personal fellowship project. It is not an official "
+          "Marcy Lab School product.")
+
+
+@pytest.mark.parametrize("url", ["/login", "/signup", "/no-such-page"])
+def test_every_page_says_it_is_a_personal_project(client, url):
+    assert NOTICE in client.get(url).text
+
+
+def test_the_notice_is_there_after_logging_in_too(client, make_user):
+    make_user("Ana Example")
+    client.post("/login", data={"email": "ana.example@example.com",
+                                "password": "Sunflower-42!"})
+    for url in ("/", "/board", "/people"):
+        page = client.get(url)
+        assert page.status_code == 200 and NOTICE in page.text

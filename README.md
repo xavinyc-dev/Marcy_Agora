@@ -2,6 +2,8 @@
 
 A private social campus for Marcy fellows, staff and alumni, where your office is your profile.
 
+**Marcy Agora is a personal fellowship project. It is not an official Marcy Lab School product.**
+
 Built so far: accounts, offices, a Community Directory and a Post Board. The hallway from the approved design, profile pictures and campus-wide search are not built yet. Every person in the demo data and tests is made up.
 
 ## What you can do
