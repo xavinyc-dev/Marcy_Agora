@@ -183,7 +183,7 @@ Earlier ideas set aside: a "free now" help finder, a directory, cohort bingo, a 
 - People can edit or delete only their own things, and the server checks this.
 - Every form carries a secret token, so another website can't send one as you.
 - Each office text field has a length limit. Longer text is refused and shown again, never cut short.
-- Profile pictures must be JPEG, PNG or WebP, up to 5 MB. The server checks that the file really is an image, then crops it square, shrinks it and saves a fresh copy, which removes hidden data such as location. Pictures are visible only after login, are never committed to the repo, and can be replaced or removed by their owner.
+- Profile pictures must be JPEG, PNG or WebP, up to 5 MB. The server checks that the file really is an image, then crops it square (the person can move and zoom a preview first; owner, January 1), shrinks it and saves a fresh copy, which removes hidden data such as location. Pictures are visible only after login, are never committed to the repo, and can be replaced or removed by their owner.
 - Links must start with `http://` or `https://`. Links for a named platform must point to that platform's own site, so a LinkedIn icon can't open something else. User text is always escaped.
 - The public repo and demo contain **made-up people only**.
 

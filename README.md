@@ -9,7 +9,7 @@ Built so far: accounts, offices with profile pictures, a Community Directory and
 ## What you can do
 
 1. **Sign up** with an invite code. The code decides whether you are a fellow, alumni or staff.
-2. **Set up My Office:** a picture, an introduction, an "Ask me about" line, contacts, and up to 8 skills and interests.
+2. **Set up My Office:** a picture you can move and zoom before uploading, an introduction, an "Ask me about" line, contacts, and up to 8 skills and interests.
 3. **Browse the Community Directory** to find people, with other cohorts listed first.
 4. **Use the Post Board:** ask for help, share work or a resource, or post something social, and reply.
 5. **Finish a help request:** on your own open request, choose who helped and press **Mark solved**, or close it without a helper. It moves to the Archive, and the helper's office shows how many people they have helped.

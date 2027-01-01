@@ -66,6 +66,23 @@ header a, .actions a, main > p > a, h2 > a {
   font: 600 0.875rem/1 Inter, system-ui, sans-serif;
 }
 .avatar.large { width: 8rem; height: 8rem; font-size: 2.25rem; }
+/* Framing a new picture before it is uploaded. */
+fieldset[hidden] { display: none; }
+/* Kept on the page while empty, so screen readers notice when text arrives. */
+#preview-note:empty { margin: 0; }
+#preview-note:empty::before { content: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#framing { margin: 1rem 0; padding: 0.75rem; border: 1px solid #ccc; border-radius: 4px; }
+#preview {
+  display: block; width: 100%; max-width: 16rem; aspect-ratio: 1; border-radius: 50%;
+  background: #e8e8e8; cursor: grab; touch-action: none; /* dragging moves the picture, not the page */
+}
+#preview:active { cursor: grabbing; }
+.small-preview { display: flex; align-items: center; gap: 0.5rem; }
+#preview-small { width: 2.5rem; height: 2.5rem; border-radius: 50%; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.controls button { min-width: 44px; min-height: 44px; margin: 0; }
+.controls input[type="range"] { flex: 1; min-width: 8rem; width: auto; min-height: 44px; margin: 0; padding: 0; }
 /* A long author line wraps beside the picture, not under it. */
 .by { min-height: 2.5rem; padding-left: 3rem; }
 .by .avatar { margin-left: -3rem; }

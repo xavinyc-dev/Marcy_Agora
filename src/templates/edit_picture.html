@@ -11,9 +11,37 @@
     <input id="picture" name="picture" type="file" accept="image/jpeg,image/png,image/webp" required
       aria-describedby="picture-help{% if errors.picture %} picture-error{% endif %}"
       {% if errors.picture %}aria-invalid="true"{% endif %}>
-    <p class="help" id="picture-help">JPEG, PNG or WebP, up to 5 MB. A square is cut from the middle. Location and other hidden details are removed. Everyone logged in can see it.</p>
+    <p class="help" id="picture-help">JPEG, PNG or WebP, up to 5 MB. It is cut to a square and shown as a circle. Location and other hidden details are removed. Everyone logged in can see it.</p>
     {% if errors.picture %}<p class="field-error" id="picture-error">{{ errors.picture }}</p>{% endif %}
+    <p class="field-error" id="preview-note" role="status"></p>
+    <p class="visually-hidden" id="preview-status" role="status"></p>
+
+    <fieldset id="framing" hidden>
+      <legend>Preview (not saved yet)</legend>
+      <canvas id="preview" width="512" height="512" tabindex="0" role="application"
+        aria-label="Picture preview" aria-describedby="framing-help"></canvas>
+      <p class="help" id="framing-help">Drag or use the arrows to move it. Pinch, slide or press + and − to zoom. Zoom in for more room to move.</p>
+      <p class="small-preview"><canvas id="preview-small" width="80" height="80" aria-hidden="true"></canvas> How it looks beside your posts</p>
+      <label for="zoom-slider">Zoom</label>
+      <div class="controls">
+        <button type="button" data-zoom="-0.25" aria-label="Zoom out">−</button>
+        <input id="zoom-slider" type="range" min="1" max="4" step="0.01" value="1">
+        <button type="button" data-zoom="0.25" aria-label="Zoom in">+</button>
+      </div>
+      <div class="controls">
+        <button type="button" data-move="-1,0" aria-label="Move picture left">←</button>
+        <button type="button" data-move="1,0" aria-label="Move picture right">→</button>
+        <button type="button" data-move="0,-1" aria-label="Move picture up">↑</button>
+        <button type="button" data-move="0,1" aria-label="Move picture down">↓</button>
+        <button type="button" id="reset">Reset</button>
+      </div>
+    </fieldset>
+    <input type="hidden" name="x" value="0.5">
+    <input type="hidden" name="y" value="0.5">
+    <input type="hidden" name="zoom" value="1">
+
     <button>{{ "Replace picture" if photo else "Upload picture" }}</button>
   </form>
+  <script src="/static/crop.js"></script>
   {% if photo %}<p><a href="/office/picture/delete">Remove picture</a></p>{% endif %}
 {% endblock %}

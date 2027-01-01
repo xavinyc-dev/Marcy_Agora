@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from fastapi import Depends, FastAPI, File, Path, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Path, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
 from src import photos
@@ -29,12 +29,15 @@ def add_photo_routes(app: FastAPI) -> None:
 
     @app.post("/office/picture")
     def upload(request: Request, picture: UploadFile | None = File(None),
+               # Which part to keep. Text, so nonsense can't cause an error;
+               # photos.framing() turns it into safe numbers.
+               x: str = Form(""), y: str = Form(""), zoom: str = Form(""),
                user: sqlite3.Row = Depends(current_user),
                conn: sqlite3.Connection = Depends(get_conn)):
         # One byte past the limit is enough to know it is too big.
         data = picture.file.read(photos.MAX_FILE + 1) if picture else b""
         try:
-            photos.save(conn, user["id"], data)
+            photos.save(conn, user["id"], data, x, y, zoom)
         except photos.Rejected as error:
             return picture_page(request, conn, user, 400,
                                 errors={"picture": str(error)})

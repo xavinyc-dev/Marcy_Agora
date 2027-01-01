@@ -9,7 +9,7 @@ from dataclasses import replace
 from io import BytesIO
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageOps
 
 from src import db, photos, posts, security, seed
 from src.main import create_app
@@ -384,3 +384,113 @@ def test_an_upload_of_unstated_length_is_limited_too(as_ana):
         "/office/picture", content=pieces(),
         headers={"content-type": "multipart/form-data; boundary=z"})
     assert response.status_code == 413
+
+
+# --- Framing: which part of the picture is kept ---
+
+RED, GREEN, BLUE, YELLOW = (220, 0, 0), (0, 200, 0), (0, 0, 220), (230, 230, 0)
+
+
+def quarters(width=1200, height=800):
+    """A picture with a different colour in each corner."""
+    image = Image.new("RGB", (width, height))
+    half_w, half_h = width // 2, height // 2
+    for color, x, y in ((RED, 0, 0), (GREEN, half_w, 0),
+                        (BLUE, 0, half_h), (YELLOW, half_w, half_h)):
+        image.paste(color, (x, y, x + half_w, y + half_h))
+    return image
+
+
+def encoded(image, kind="PNG", **save):
+    out = BytesIO()
+    image.save(out, kind, **save)
+    return out.getvalue()
+
+
+def near(pixel, color):
+    return all(abs(a - b) < 40 for a, b in zip(pixel, color))
+
+
+@pytest.mark.parametrize("x, y, color", [
+    (0, 0, RED), (1, 0, GREEN), (0, 1, BLUE), (1, 1, YELLOW)])
+def test_zooming_into_a_corner_keeps_only_that_corner(x, y, color):
+    data = encoded(quarters(), "JPEG", quality=95)
+    saved = opened(photos.clean(data, x, y, 4))
+    for point in ((20, 20), (490, 20), (20, 490), (490, 490)):
+        assert near(saved.getpixel(point), color)
+
+
+def test_moving_sideways_without_zoom():
+    left = opened(photos.clean(encoded(quarters()), 0, 0.5, 1))
+    right = opened(photos.clean(encoded(quarters()), 1, 0.5, 1))
+    assert near(left.getpixel((300, 100)), RED)     # 800 px wide: 0 to 800
+    assert near(right.getpixel((200, 100)), GREEN)  # 400 to 1200
+
+
+@pytest.mark.parametrize("orientation", range(1, 9))
+def test_framing_a_sideways_photo_follows_what_the_person_saw(orientation):
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    data = encoded(quarters(), exif=exif)
+    # What a browser shows: turned upright first, then framed.
+    shown = ImageOps.exif_transpose(opened(data))
+    side = min(shown.size) / 2
+    left, top = (shown.width - side) * 0.9, (shown.height - side) * 0.15
+    expected = shown.resize((512, 512), box=(left, top, left + side, top + side))
+    saved = opened(photos.clean(data, 0.9, 0.15, 2))
+    for point in ((30, 30), (480, 30), (30, 480), (480, 480), (256, 256)):
+        assert near(saved.getpixel(point), expected.getpixel(point)), point
+
+
+@pytest.mark.parametrize("given, used", [
+    ((None, None, None), (0.5, 0.5, 1)),
+    (("", "abc", "nan"), (0.5, 0.5, 1)),
+    (("inf", "-inf", "inf"), (0.5, 0.5, 1)),
+    (("-3", "7", "99"), (0, 1, photos.MAX_ZOOM)),
+    (("0.25", "0.75", "0"), (0.25, 0.75, 1)),
+])
+def test_framing_numbers_are_never_trusted(given, used):
+    assert photos.framing(*given) == used
+
+
+def test_the_upload_page_uses_the_framing_sent(as_ana, conn, ana):
+    upload(as_ana, encoded(quarters()), "q.png", x="1", y="1", zoom="4")
+    assert near(stored(conn, ana), YELLOW)
+    response = upload(as_ana, encoded(quarters()), "q.png",
+                      x="junk", y="", zoom="1e999")
+    assert response.status_code == 303
+
+
+def test_the_page_offers_framing_controls(as_ana):
+    text = as_ana.get("/office/edit/picture").text
+    assert 'src="/static/crop.js"' in text
+    for name in ("x", "y", "zoom"):
+        assert f'name="{name}"' in text
+    # Hidden until the script has a picture to show; no inline script or style.
+    assert '<fieldset id="framing" hidden>' in text
+    assert "<script>" not in text and "style=" not in text
+    assert as_ana.get("/static/crop.js").status_code == 200
+
+
+def test_zooming_into_a_large_jpeg_stays_sharp():
+    # 2 px black and white stripes: unpack it too small and they turn grey.
+    row = bytes(255 if (i // 2) % 2 else 0 for i in range(4096))
+    image = Image.frombytes("L", (4096, 4096), row * 4096)
+    saved = opened(photos.clean(encoded(image, "JPEG", quality=95), zoom=4))
+    shades = [saved.getpixel((i, 256))[0] for i in range(100, 120)]
+    assert max(shades) - min(shades) > 150
+
+
+def test_only_the_camera_note_the_browser_reads_turns_a_picture():
+    # Browsers ignore an orientation written as XMP, so the preview shows this
+    # picture as stored. The server must agree.
+    xmp = (b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf='
+           b'"http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description '
+           b'xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="3"/>'
+           b'</rdf:RDF></x:xmpmeta>')
+    data = encoded(quarters(), "JPEG", quality=95, xmp=xmp)
+    assert near(opened(photos.clean(data)).getpixel((20, 20)), RED)
+
+
+def test_the_page_and_the_server_agree_on_the_most_zoom(as_ana):
+    assert f'max="{photos.MAX_ZOOM}"' in as_ana.get("/office/edit/picture").text
