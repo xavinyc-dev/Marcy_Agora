@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from src import auth, csrf, db, offices, posts
+from src import auth, csrf, db, offices, posts, security, sessions
 from src.board_pages import add_board_routes
 from src.config import COHORTS, Settings, load_settings
 from src.web import (HERE, LARGEST_ID, current_user, form_text, get_conn,
@@ -24,10 +24,17 @@ SAVED = {"profile": "Profile saved.", "added": "Added to your office.",
          "contacts": "Contact details saved."}
 
 
-def start_session(request: Request, user_id: int) -> RedirectResponse:
+def start_session(conn: sqlite3.Connection, request: Request,
+                  user_id: int) -> RedirectResponse:
+    sessions.delete(conn, request.session.get("token"))  # any earlier login
     request.session.clear()
-    request.session["user_id"] = user_id  # the cookie is signed
+    request.session["token"] = sessions.create(conn, user_id)
     return RedirectResponse("/", status_code=303)
+
+
+def client_address(request: Request) -> str:
+    """Where a request came from, for limiting guesses."""
+    return request.client.host if request.client else "unknown"
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -39,14 +46,20 @@ def create_app(settings: Settings) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None,
                   dependencies=[Depends(csrf.check)])
     app.state.settings = settings
+    # The last one added runs first: headers, then the size limit, then cookies.
     app.add_middleware(SessionMiddleware, secret_key=settings.secret_key,
-                       same_site="lax")
+                       same_site="lax", max_age=sessions.LIFETIME,
+                       https_only=settings.production)
+    app.add_middleware(security.BodyLimit)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     @app.middleware("http")
-    async def do_not_keep_pages(request: Request, call_next):
-        # Without this, Back on a shared computer can show a page after logout.
+    async def add_headers(request: Request, call_next):
         response = await call_next(request)
+        response.headers.update(security.HEADERS)
+        if settings.production:
+            response.headers.update(dict([security.HTTPS_ONLY]))
+        # Without this, Back on a shared computer can show a page after logout.
         if not request.url.path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -81,21 +94,21 @@ def create_app(settings: Settings) -> FastAPI:
                conn: sqlite3.Connection = Depends(get_conn)):
         typed = dict(first_name=first_name, last_name=last_name, email=email,
                      cohort=cohort, alumni_cohort=alumni_cohort)
-        key = f"code:{request.client.host}"
-        if auth.is_blocked(conn, key, time.time()):
+        tries = auth.reserve_try(
+            conn, {f"code:{client_address(request)}": auth.MAX_TRIES}, time.time())
+        if tries is None:
             return signup_page(request, 429, BLOCKED, **typed)
         try:
             # The code decides the role, and the role decides which box counts.
             role = auth.role_for(settings, code)
+            auth.forgive(conn, tries)  # only wrong codes count
             user_id = auth.sign_up(
                 conn, settings, first_name=first_name, last_name=last_name,
                 email=email, password=password, code=code,
                 cohort=alumni_cohort if role == "alumni" else cohort)
         except ValueError as error:
-            if isinstance(error, auth.WrongCode):
-                auth.record_failure(conn, key, time.time())
             return signup_page(request, 400, str(error), **typed)
-        return start_session(request, user_id)
+        return start_session(conn, request, user_id)
 
     @app.get("/login")
     def login_form(request: Request):
@@ -108,18 +121,20 @@ def create_app(settings: Settings) -> FastAPI:
         if len(email.strip()) > auth.MAX_EMAIL:
             return page(request, "login.html", 400,
                         error="Wrong email or password.", email="")
-        key = f"login:{email.strip().lower()}"
-        if auth.is_blocked(conn, key, time.time()):
+        limits = auth.login_limits(email.strip().lower(), client_address(request))
+        tries = auth.reserve_try(conn, limits, time.time())
+        if tries is None:
             return page(request, "login.html", 429, error=BLOCKED, email=email)
         user_id = auth.log_in(conn, email, password)
         if user_id is None:
-            auth.record_failure(conn, key, time.time())
             return page(request, "login.html", 400,
                         error="Wrong email or password.", email=email)
-        return start_session(request, user_id)
+        auth.forgive(conn, tries)
+        return start_session(conn, request, user_id)
 
     @app.post("/logout")
-    def logout(request: Request):
+    def logout(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+        sessions.delete(conn, request.session.get("token"))
         request.session.clear()
         return RedirectResponse("/login", status_code=303)
 

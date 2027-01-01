@@ -9,13 +9,18 @@ import unicodedata
 
 from src.cleaning import INVISIBLE
 from src.config import COHORTS, Settings
+from src.db import one_step
 
 MIN_PASSWORD = 8
 MAX_PASSWORD = 128
 MAX_NAME = 40  # each of first and last name
 MAX_EMAIL = 254  # the longest real email address
 MAX_COHORT = 40
-MAX_TRIES = 5
+# How many wrong tries are allowed in WINDOW.
+MAX_TRIES = 5  # one email from one address, or invite codes from one address
+MAX_PER_EMAIL = 20  # one email, from all addresses together
+# All emails from one address. Higher, because a campus shares one address.
+MAX_PER_ADDRESS = 50
 WINDOW = 15 * 60  # seconds
 
 WRONG_CODE = "That invite code isn't right."
@@ -223,17 +228,35 @@ def log_in(conn: sqlite3.Connection, email: str, password: str) -> int | None:
     return row["id"] if row and matches else None
 
 
-def record_failure(conn: sqlite3.Connection, key: str, now: float) -> None:
-    with conn:
+def login_limits(email: str, address: str) -> dict[str, int]:
+    """What one login try counts against, and the most each allows."""
+    return {f"login:{email}|{address}": MAX_TRIES,
+            f"email:{email}": MAX_PER_EMAIL,
+            f"address:{address}": MAX_PER_ADDRESS}
+
+
+def reserve_try(conn: sqlite3.Connection, limits: dict[str, int],
+                now: float) -> list[int] | None:
+    """Count a try before checking it, or return None if any limit is reached.
+
+    Counting and saving are one step, so requests sent at the same moment
+    can't all get in before the first wrong one is written down.
+    """
+    with one_step(conn):
         # Old tries no longer count, so clear them out as we go.
         conn.execute("DELETE FROM failed_tries WHERE tried_at <= ?", (now - WINDOW,))
-        conn.execute(
-            "INSERT INTO failed_tries (key, tried_at) VALUES (?, ?)", (key, now))
+        for key, most in limits.items():
+            count = conn.execute("SELECT COUNT(*) FROM failed_tries WHERE key = ?",
+                                 (key,)).fetchone()[0]
+            if count >= most:
+                return None
+        return [conn.execute(
+            "INSERT INTO failed_tries (key, tried_at) VALUES (?, ?)",
+            (key, now)).lastrowid for key in limits]
 
 
-def is_blocked(conn: sqlite3.Connection, key: str, now: float) -> bool:
-    count = conn.execute(
-        "SELECT COUNT(*) FROM failed_tries WHERE key = ? AND tried_at > ?",
-        (key, now - WINDOW),
-    ).fetchone()[0]
-    return count >= MAX_TRIES
+def forgive(conn: sqlite3.Connection, tries: list[int]) -> None:
+    """The try turned out to be right, so it doesn't count."""
+    with conn:
+        conn.executemany("DELETE FROM failed_tries WHERE rowid = ?",
+                         [(row,) for row in tries])

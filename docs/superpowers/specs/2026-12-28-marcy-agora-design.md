@@ -191,9 +191,15 @@ Earlier ideas set aside: a "free now" help finder, a directory, cohort bingo, a 
 
 Known gaps from the accounts review, to fix before hosting:
 
-- Guesses sent at the same moment can get past the five-try limit.
-- Sign-up blocking is per network address, so people on one campus network can block each other. A hosting proxy could also make everyone look like one address.
-- The session cookie must be sent over HTTPS only (`https_only`).
+- Sign-up and login blocking count per network address (5 wrong codes, 50 wrong logins), so people on one campus network can block each other. A hosting proxy that hides real addresses would make everyone share these limits; passing real addresses on is required before hosting.
+- No account disabling, password change or recovery. Password-hash settings should be stronger and stored with each hash. No retention rule for removed content, failed tries or logs.
+
+Fixed January 1 (security review):
+
+- A try is counted before it is checked, so simultaneous guesses can't pass the limit. Login allows 5 wrong tries per email and address, 20 per email and 50 per address in 15 minutes.
+- Logins are rows in a `sessions` table. Logout deletes the row, a login ends after 14 days, and a cookie from another database doesn't work.
+- Weak `SECRET_KEY` and invite codes are refused at start. Requests over 1 MB are refused before forms are read. Picture uploads, not built yet, will get a larger limit on their own address.
+- Security headers on pages, files and refusals (an unexpected server error is a bare message without them). `APP_ENV=production` makes the cookie HTTPS-only.
 
 Edge cases noted for later:
 

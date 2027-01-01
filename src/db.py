@@ -80,8 +80,15 @@ CREATE TABLE IF NOT EXISTS replies (
 );
 CREATE INDEX IF NOT EXISTS replies_by_post ON replies(post_id);
 
+-- One row per login. Logging out deletes it.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,  -- never the token itself
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at REAL NOT NULL      -- seconds since 1970
+);
+
 CREATE TABLE IF NOT EXISTS failed_tries (
-    key      TEXT NOT NULL,  -- 'login:<email>' or 'code:<network address>'
+    key      TEXT NOT NULL,  -- what is limited, e.g. 'email:<email>'
     tried_at REAL NOT NULL   -- seconds since 1970
 );
 """

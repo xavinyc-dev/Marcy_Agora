@@ -105,6 +105,8 @@ Open `.env` and fill in all four values. `SECRET_KEY` signs the login cookie; ma
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
+The app refuses to start with short or repetitive values: `SECRET_KEY` needs at least 32 characters, and each invite code at least 12, not mostly the same one. That check is basic, so use the generators rather than words of your own. `python -c "import secrets; print(secrets.token_urlsafe(16))"` makes a code.
+
 `FELLOW_CODE`, `ALUMNI_CODE` and `STAFF_CODE` are the invite codes. Choose three different ones. Never commit `.env`.
 
 ### 3a. Try the demo
@@ -132,7 +134,26 @@ uvicorn src.main:create_default_app --factory --reload
 
 This uses `agora.db` unless you set `DB_PATH`. Open <http://127.0.0.1:8000> and sign up with one of your invite codes.
 
-When switching between the demo and your own database, log out first. The login cookie remembers an account number, which could belong to someone else in the other database.
+Each database keeps its own logins, so switching between the demo and your own asks you to log in again.
+
+### Production mode
+
+This project runs locally. **Do not host it with real people's information yet** (see below). For a hosted demo with made-up data, set `APP_ENV=production` in the host's settings and serve the app over HTTPS without `--reload`. The login cookie is then sent only over HTTPS, and browsers are told to keep using HTTPS. Leave it unset locally, or you can't stay logged in over `http://`.
+
+### Security: what is done and what is not
+
+Done: hashed passwords, limits on guessing, logins that end on the server at logout, form tokens, a request size limit, and security headers. A login lasts 14 days at most.
+
+Not done, and needed before real use:
+
+- Password reset, account recovery, changing a password and email checks.
+- Disabling or deleting an account, and ending all of one person's logins.
+- Stronger password-hash settings, stored with each hash so old passwords keep working.
+- A retention rule for removed posts and replies (hidden, not erased), failed-login records and server logs.
+- Hosting: HTTPS, a proxy that passes on visitors' real addresses (without them, everyone shares one address, so a few wrong tries by anyone can block sign-up and login for all), private storage, encrypted backups with a tested restore, and deleting rows from `sessions` after a restore.
+- People on one network, such as a campus, share an address: 50 wrong logins from it in 15 minutes pause login for all of them (5 wrong invite codes pause sign-up). People already logged in are not affected.
+- No limit on how many accounts a leaked invite code can make, or on how much one account can post.
+- Marcy's permission and community rules.
 
 ### 4. Run the tests
 
@@ -201,6 +222,8 @@ Marcy_Agora/
 │   ├── posts.py           # Posts, replies, solving and the helped count
 │   ├── cleaning.py        # Tidies typed text
 │   ├── csrf.py            # Stops other sites sending forms
+│   ├── sessions.py        # Who is logged in
+│   ├── security.py        # Request size limit and security headers
 │   ├── config.py          # Settings, cohorts and topics
 │   ├── seed.py            # Made-up demo data
 │   ├── templates/         # HTML pages

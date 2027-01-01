@@ -29,7 +29,7 @@
 ## Decisions this plan makes
 
 - **Cross-cohort** means both people have a cohort and the cohorts differ. Staff have none, so helping staff raises the total but not the cross-cohort number.
-- After 5 wrong tries in 15 minutes, sign-in pauses for that email, and sign-up pauses for that network address, until the tries are 15 minutes old.
+- After 5 wrong tries in 15 minutes, sign-in pauses for that email, and sign-up pauses for that network address, until the tries are 15 minutes old. *(Replaced January 1: see the security milestone.)*
 - Full search comes with the campus in piece 3. This piece searches the archive only. Waves and What's new are built only if we're ahead.
 - Contact details are a list, one row per platform, so adding a platform later doesn't change the table. This piece shows them as labeled links. Discord is a username, shown as text.
 - Fellows pick from `COHORTS` in `src/config.py`. They are `Allagi` (SWE), `Telos` (SWE) and `Artemis` (Data). Alumni type theirs.
@@ -73,7 +73,7 @@
 - `auth.hash_password(password: str) -> str` and `auth.check_password(password: str, stored: str) -> bool`, using `hashlib.scrypt` with a random salt per password
 - `auth.sign_up(conn, settings, *, first_name, last_name, email, password, code, cohort) -> int` (user id; raises `ValueError` with a message for the page)
 - `auth.log_in(conn, email, password) -> int | None`
-- Table `failed_tries(key, tried_at)`; `auth.record_failure(conn, key: str, now: float) -> None`; `auth.is_blocked(conn, key: str, now: float) -> bool`. Keys are `login:<lowercase email>` and `code:<client address>`. Blocked requests get status 429 and a clear message.
+- Table `failed_tries(key, tried_at)`; `auth.record_failure(conn, key: str, now: float) -> None`; `auth.is_blocked(conn, key: str, now: float) -> bool`. Keys are `login:<lowercase email>` and `code:<client address>`. Blocked requests get status 429 and a clear message. *(Replaced January 1 by `auth.reserve_try` and `auth.forgive`.)*
 - `main.create_app(settings: Settings) -> FastAPI`; `main.current_user` dependency that redirects to `/login` when logged out
 - Test fixtures `settings`, `conn`, `client`, and `make_user(name, role="fellow", cohort="Allagi") -> int`
 
@@ -91,7 +91,7 @@
   - `test_blocked_login_rejects_right_password`: after 5 wrong tries, the right password returns 429 and no session
   - `test_failed_signup_keeps_both_names`: the 400 page still contains the typed first and last names and not the password
 - [ ] **Step 3:** Run `pytest tests/test_auth.py -v`. Expected: FAIL, modules missing.
-- [ ] **Step 4:** Implement the interfaces and routes `GET/POST /signup`, `GET/POST /login`, `POST /logout`, `GET /`. Use Starlette `SessionMiddleware` with `same_site="lax"`; the session holds only the user id.
+- [ ] **Step 4:** Implement the interfaces and routes `GET/POST /signup`, `GET/POST /login`, `POST /logout`, `GET /`. Use Starlette `SessionMiddleware` with `same_site="lax"`; the session holds only the user id. *(Replaced January 1: the cookie now holds a session token.)*
 - [ ] **Step 5:** Run `pytest -v`. Expected: all PASS.
 - [ ] **Step 6:** Commit: `Add accounts with invite codes`.
 
@@ -200,6 +200,8 @@ For Task 4: `posts.Closed` and the `closed_at` check for editing already exist.
 ### Order to submission (owner, December 31)
 
 Milestone 4; then demo data and a basic README (Task 5); profile pictures; the hallway, using the mockup's drawing code; offices with clickable objects; elevator search and fellow feedback; final testing and submission. Profile pictures are a must. If time runs short, trim the hallway's movement effects first.
+
+**Security milestone (owner, January 1):** before profile pictures. Added `src/security.py` and `src/sessions.py`, no new packages. Details in the design under "Accounts, privacy and safety".
 
 **Before the hallway:** read `docs/superpowers/visual-notes.md`. It records the visual direction and the handoff from `final-marcy-agora-mockup` (owner, January 1).
 

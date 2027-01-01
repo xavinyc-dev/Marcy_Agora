@@ -25,7 +25,8 @@ TABLES = ("users", "office_items", "contacts", "posts", "replies")
 # the data, and its name belongs to the seed, so app upgrades never touch it.
 MARKER = "demo_seed"
 # A file with any other table belongs to something else.
-KNOWN_TABLES = {*TABLES, MARKER, "failed_tries", "sqlite_sequence"}
+KNOWN_TABLES = {*TABLES, MARKER, "failed_tries", "sessions",
+                "sqlite_sequence"}
 START_AGAIN = (f"If you don't need this file, rename {DEMO_DB} to a name you "
                "haven't used, such as demo-old.db, and run this again.")
 

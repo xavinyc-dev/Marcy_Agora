@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 
-from src import csrf, db, offices
+from src import csrf, db, offices, sessions
 
 HERE = Path(__file__).parent
 LARGEST_ID = 2**63 - 1  # the biggest number SQLite can hold
@@ -39,11 +39,7 @@ def get_conn(request: Request):
 def current_user(request: Request,
                  conn: sqlite3.Connection = Depends(get_conn)) -> sqlite3.Row:
     """The logged-in person. Anyone else is sent to the login page."""
-    user = conn.execute(
-        "SELECT id, first_name, last_name, role, cohort FROM users "
-        "WHERE id = ?",
-        (request.session.get("user_id"),),
-    ).fetchone()
+    user = sessions.user(conn, request.session.get("token"))
     if user is None:
         raise HTTPException(status_code=303, headers={"Location": "/login"})
     return user

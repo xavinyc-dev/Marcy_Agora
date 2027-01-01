@@ -383,12 +383,11 @@ def test_password_is_hashed(conn, settings):
 
 def test_blocked_after_five_failures(conn):
     """Five wrong tries block, and the block ends after 15 minutes."""
-    for _ in range(4):
-        auth.record_failure(conn, "login:ana@example.com", 1000)
-    assert not auth.is_blocked(conn, "login:ana@example.com", 1001)
-    auth.record_failure(conn, "login:ana@example.com", 1000)
-    assert auth.is_blocked(conn, "login:ana@example.com", 1001)
-    assert not auth.is_blocked(conn, "login:ana@example.com", 1000 + 15 * 60)
+    limits = {"login:ana@example.com": auth.MAX_TRIES}
+    for _ in range(5):
+        assert auth.reserve_try(conn, limits, 1000)
+    assert auth.reserve_try(conn, limits, 1001) is None
+    assert auth.reserve_try(conn, limits, 1000 + 15 * 60)
 
 
 def test_blocked_login_rejects_right_password(client, conn, settings):
@@ -546,8 +545,9 @@ def test_refused_name_is_shown_back_as_text(client, settings):
 def set_env(monkeypatch, **values):
     """Set fake settings without reading the real .env file."""
     monkeypatch.setattr(config, "load_dotenv", lambda *a, **k: None)
-    env = {"SECRET_KEY": "s", "FELLOW_CODE": "f",
-           "ALUMNI_CODE": "a", "STAFF_CODE": "t"}
+    env = {"SECRET_KEY": "0123456789abcdef0123456789abcdef",
+           "FELLOW_CODE": "fellow-code-1234", "ALUMNI_CODE": "alumni-code-1234",
+           "STAFF_CODE": "staff-code-12345"}
     env.update(values)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -562,7 +562,7 @@ def test_missing_setting_stops_with_its_name(monkeypatch):
 
 def test_matching_invite_codes_stop_the_app(monkeypatch):
     """The app won't start if two roles share a code."""
-    set_env(monkeypatch, STAFF_CODE="f")
+    set_env(monkeypatch, STAFF_CODE="fellow-code-1234")
     with pytest.raises(RuntimeError, match="different"):
         config.load_settings()
 
