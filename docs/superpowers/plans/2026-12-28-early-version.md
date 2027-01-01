@@ -201,9 +201,13 @@ For Task 4: `posts.Closed` and the `closed_at` check for editing already exist.
 
 Milestone 4; then demo data and a basic README (Task 5); profile pictures; the hallway, using the mockup's drawing code; offices with clickable objects; elevator search and fellow feedback; final testing and submission. Profile pictures are a must. If time runs short, trim the hallway's movement effects first.
 
+**Before the hallway:** read `docs/superpowers/visual-notes.md`. It records the visual direction and the handoff from `final-marcy-agora-mockup` (owner, January 1).
+
+**Milestone 5 (owner, January 1):** keep `httpx` for now; replacing it with `httpx2` only if a fresh install fails. The seed always writes `demo.db`; `seed.seed` returns the new password, or `None` if already seeded. This replaces the signature and file list in Task 5: the README was rewritten for setup and workflows, and `style.css` was not changed.
+
 ### Task 5: Try it out
 
-**Before the fresh-clone check (owner, December 31):** replace `httpx` with a pinned `httpx2` in `requirements.txt`, after confirming the package's publisher and getting the owner's approval. Update the package list in Global Constraints, then run `pytest`. Why: Starlette isn't pinned, so a later version could drop `httpx` support and break the tests.
+**Deferred on January 1, see above. Originally, before the fresh-clone check (owner, December 31):** replace `httpx` with a pinned `httpx2` in `requirements.txt`, after confirming the package's publisher and getting the owner's approval. Update the package list in Global Constraints, then run `pytest`. Why: Starlette isn't pinned, so a later version could drop `httpx` support and break the tests.
 
 **Files:** Create `src/seed.py`, `tests/test_seed.py`. Modify `README.md` (How to Run only), `src/static/style.css`.
 
