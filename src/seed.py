@@ -1,8 +1,11 @@
 """Made-up people and posts, so the app has something to show.
 
 Run with:  python -m src.seed
-It writes demo.db, never the database named in DB_PATH. To start over, delete
-demo.db and run it again.
+It writes demo.db, never the database named in DB_PATH.
+
+The demo is built in a temporary database in memory, then copied into demo.db
+in one transaction: all of it is saved, or none of it. To start over, rename
+demo.db and run this again.
 """
 
 import secrets
@@ -14,6 +17,17 @@ from src.config import Settings, load_settings
 
 DEMO_DB = "demo.db"
 HOUR = 60 * 60
+
+# Parents before children, so every row's owner is there when it is copied.
+# A new table that the demo fills must be added here to be copied.
+TABLES = ("users", "office_items", "contacts", "posts", "replies")
+# Only a finished demo has this table. It is written in the same transaction as
+# the data, and its name belongs to the seed, so app upgrades never touch it.
+MARKER = "demo_seed"
+# A file with any other table belongs to something else.
+KNOWN_TABLES = {*TABLES, MARKER, "failed_tries", "sqlite_sequence"}
+START_AGAIN = (f"If you don't need this file, rename {DEMO_DB} to a name you "
+               "haven't used, such as demo-old.db, and run this again.")
 
 # Everyone here is invented. example.com is reserved for examples, so neither
 # the addresses nor the links can belong to a real person.
@@ -121,19 +135,27 @@ def _new_password() -> str:
     return f"Campus-{digits}!"
 
 
-def seed(conn: sqlite3.Connection, settings: Settings) -> str | None:
-    """Fill an empty database. Returns the new password, or None if the demo
-    people are already there. Raises ValueError, changing nothing, if the
-    database has accounts but not all of the demo ones."""
-    existing = {row["email"] for row in conn.execute("SELECT email FROM users")}
-    if existing:
-        if {_email(person[0], person[1]) for person in PEOPLE} <= existing:
-            return None
+def _already_seeded(conn: sqlite3.Connection) -> bool:
+    """True for a finished demo, False if it is safe to fill. Otherwise raises
+    ValueError. Only reads, so a refused database is left exactly as it was."""
+    tables = {row["name"] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if tables - KNOWN_TABLES:
         raise ValueError(
-            f"This database has accounts that aren't the full demo, so nothing "
-            f"was changed. If it is an unfinished {DEMO_DB}, delete it and try "
-            "again.")
+            "This isn't a Marcy Agora database, so nothing was changed. "
+            + START_AGAIN)
+    if MARKER in tables and conn.execute(f"SELECT 1 FROM {MARKER}").fetchone():
+        return True
+    if any(conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+           for table in TABLES if table in tables):
+        raise ValueError(
+            "This database has data but isn't marked as a finished demo, so "
+            "nothing was changed. " + START_AGAIN)
+    return False
 
+
+def _build(conn: sqlite3.Connection, settings: Settings) -> str:
+    """Make the demo people and posts. Returns their password."""
     password = _new_password()
     ids = {}
     # The app's own functions, so demo data follows the same rules as real data.
@@ -167,21 +189,73 @@ def seed(conn: sqlite3.Connection, settings: Settings) -> str | None:
     return password
 
 
+def _create_missing_tables(source: sqlite3.Connection,
+                           target: sqlite3.Connection) -> None:
+    """Give the target the app's tables and indexes, one statement at a time,
+    so that they are undone too if the transaction fails. (db.init saves as it
+    goes, which would leave changes behind.)"""
+    existing = {row["name"] for row in
+                target.execute("SELECT name FROM sqlite_master")}
+    for row in source.execute("SELECT name, sql FROM sqlite_master "
+                              "WHERE sql IS NOT NULL "
+                              "ORDER BY type = 'index'").fetchall():  # tables first
+        if row["name"] not in existing and not row["name"].startswith("sqlite_"):
+            target.execute(row["sql"])
+
+
+def _copy(source: sqlite3.Connection, target: sqlite3.Connection) -> None:
+    """Copy every row, keeping its id, so the links between rows still hold.
+    Saving is left to the caller's transaction."""
+    for table in TABLES:
+        for row in source.execute(f"SELECT * FROM {table} ORDER BY rowid"):
+            names = row.keys()  # column names from our own tables, never typed
+            marks = ", ".join("?" for _ in names)
+            target.execute(
+                f"INSERT INTO {table} ({', '.join(names)}) VALUES ({marks})",
+                tuple(row))
+
+
+def seed(conn: sqlite3.Connection, settings: Settings) -> str | None:
+    """Fill an empty database. Returns the new password, or None if it already
+    holds a finished demo. Raises ValueError, changing nothing, for any other
+    database with something in it."""
+    if _already_seeded(conn):
+        return None
+    staging = db.connect(":memory:")  # gone as soon as it is closed
+    try:
+        db.init(staging)
+        password = _build(staging, settings)
+        with db.one_step(conn):  # one transaction: commit all, or roll back all
+            # Look again: something may have been saved while we were building.
+            if _already_seeded(conn):
+                return None
+            _create_missing_tables(staging, conn)
+            _copy(staging, conn)
+            conn.execute(
+                f"CREATE TABLE IF NOT EXISTS {MARKER} (completed_at REAL NOT NULL)")
+            conn.execute(f"INSERT INTO {MARKER} VALUES (?)", (time.time(),))
+    finally:
+        staging.close()
+    return password
+
+
 def main() -> None:
     settings = load_settings()  # for the invite codes in .env
     conn = db.connect(DEMO_DB)  # fixed on purpose: never settings.db_path
     try:
-        db.init(conn)
         password = seed(conn, settings)
-    except ValueError as error:
-        raise SystemExit(f"{DEMO_DB}: {error}")
+    except (ValueError, sqlite3.Error) as error:
+        raise SystemExit(f"{DEMO_DB}: {error}" + (
+            "" if isinstance(error, ValueError) else
+            f". Nothing was changed. {START_AGAIN}"))
     finally:
         conn.close()
 
     if password is None:
-        print(f"{DEMO_DB} already has the demo people. Nothing was added.\n"
-              f"If you lost the password or posts are missing, delete {DEMO_DB} "
-              "and run this again.")
+        print(f"{DEMO_DB} already holds the finished demo. Nothing was added.\n"
+              "The password can't be shown again. If you never saw it, stop the "
+              f"demo server,\nrename {DEMO_DB} to a name you haven't used, such "
+              "as demo-old.db, and run this again.")
         return
     print(f"Created {len(PEOPLE)} made-up people in {DEMO_DB}.")
     print(f"Password for all of them: {password}")

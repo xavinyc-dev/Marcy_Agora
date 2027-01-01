@@ -203,7 +203,7 @@ Milestone 4; then demo data and a basic README (Task 5); profile pictures; the h
 
 **Before the hallway:** read `docs/superpowers/visual-notes.md`. It records the visual direction and the handoff from `final-marcy-agora-mockup` (owner, January 1).
 
-**Milestone 5 (owner, January 1):** keep `httpx` for now; replacing it with `httpx2` only if a fresh install fails. The seed always writes `demo.db`; `seed.seed` returns the new password, or `None` if already seeded. This replaces the signature and file list in Task 5: the README was rewritten for setup and workflows, and `style.css` was not changed.
+**Milestone 5 (owner, January 1):** keep `httpx` for now; replacing it with `httpx2` only if a fresh install fails. The seed always writes `demo.db`; `seed.seed` returns the new password, or `None` if already seeded. This replaces the signature and file list in Task 5: the README was rewritten for setup and workflows, and `style.css` was not changed. The demo is built in memory and copied into `demo.db` in one transaction with a `demo_seed` marker table, so a partial run saves nothing; databases with data and no marker are refused.
 
 ### Task 5: Try it out
 

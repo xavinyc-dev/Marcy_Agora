@@ -118,7 +118,11 @@ In Windows PowerShell, use `$env:DB_PATH="demo.db"` and then run the `uvicorn` c
 
 The first command makes eight invented people with posts and replies, and **prints one password for all of them. It is shown only once.** Open <http://127.0.0.1:8000> and log in as `juniper.vale@example.com`, who has helped people, or `priya.lantern@example.com`, who has an open help request.
 
-To start the demo over, or if you lose the password, delete `demo.db` and run `python -m src.seed` again.
+The demo is saved all at once, so an interrupted run leaves no partial data: just run it again. To start over, or if you never saw the password, stop the demo server, rename `demo.db` to a name you haven't used yet, then run `python -m src.seed` again:
+
+```bash
+mv -i demo.db demo-old.db        # -i asks before replacing a file. Windows: ren demo.db demo-old.db
+```
 
 ### 3b. Or start with an empty app
 
